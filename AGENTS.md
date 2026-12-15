@@ -2,19 +2,19 @@
 
 ## 项目事实
 
-- 技术栈：Python 3.11+（`uv`）、`openai`（`AsyncOpenAI`）、`pydantic` v2 / `pydantic-settings`、`fastapi` + `uvicorn`、`sqlalchemy[asyncio]` + `aiosqlite` + `alembic`、`pyyaml` + `jinja2` + `rich`；可选重依赖按 `[project.optional-dependencies]` 隔离（`mcp`、`files`、`memory`、`rag`、`postgres`、`tracing`、`dev`）。
+- 技术栈：Python 3.11+（`uv`）、`openai`（`AsyncOpenAI`）、`pydantic` v2 / `pydantic-settings`、`fastapi` + `uvicorn`、`sqlalchemy[asyncio]` + `aiosqlite` + `alembic`、`pyyaml` + `jinja2` + `rich`；可选重依赖按 `[project.optional-dependencies]` 隔离（`mcp`、`memory`、`postgres`、`tracing`、`dev`）。
 - 入口与主要目录：CLI 入口 `cli.py`、FastAPI 服务入口 `server/app.py`、全局配置 `config/settings.py`、自研图编排内核 `core/`、业务层 `domain/`、可插拔扩展层 `extensions/`、数据库迁移 `alembic/`、单元测试 `tests/`。
 - 权威文档与契约：项目与架构总览 `README.md`、面向代理的架构索引 `.agents/repowiki.md`、HTTP/SSE 契约 `.agents/docs/API.md`（运行时 Swagger/OpenAPI 位于 `/openapi.json`）、数据模型与迁移 `.agents/docs/DATABASE.md`。
 
 ## 常用命令
 
-- 安装核心 / 开发依赖：`uv sync` / `uv sync --extra dev`（按需扩展：`uv sync --extra <mcp|files|memory|rag|postgres|tracing>`）
+- 安装核心 / 开发依赖：`uv sync` / `uv sync --extra dev`（按需扩展：`uv sync --extra <mcp|memory|postgres|tracing>`）
 - 数据库迁移与一致性校验：`uv run alembic upgrade head` / `uv run alembic check`
 - 本地 CLI 调试（零 Key Mock / 实时）：`uv run python cli.py --mock` / `uv run python cli.py`
 - 本地启动 FastAPI 服务：`uv run uvicorn server.app:app --host 127.0.0.1 --port 8000 --reload`
 - 测试：`uv run pytest -v`
 - Lint 检查：`uv run ruff check .`
-- 容器编排校验：`docker compose --profile rag config`（更多快捷命令见 `Makefile`，Windows 如未安装 `make` 直接使用上述 `uv`/`docker` 命令）
+- 容器编排校验：`docker compose --profile infra config`（更多快捷命令见 `Makefile`，Windows 如未安装 `make` 直接使用上述 `uv`/`docker` 命令）
 
 ## 最小上下文
 

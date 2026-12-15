@@ -270,3 +270,30 @@ async def test_loader_loads_mcp_extension_end_to_end(monkeypatch: pytest.MonkeyP
 
     await manager.startup()
     await manager.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_mcp_env_placeholder_interpolation_and_unresolved_guard(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DEMO_MCP_KEY", "secret-123")
+    raw = json.dumps(
+        [
+            {
+                "name": "remote_api",
+                "transport": "sse",
+                "url": "https://mcp.example.com/sse?key=${DEMO_MCP_KEY}",
+                "roles": ["guest", "user", "admin"],
+            }
+        ]
+    )
+    configs = load_mcp_server_configs(raw)
+    assert configs[0].url == "https://mcp.example.com/sse?key=secret-123"
+    assert configs[0].roles == ["guest", "user", "admin"]
+
+    # 未配置对应环境变量时，connect() 明确拒绝未解析占位符而不静默发送非法请求
+    monkeypatch.delenv("DEMO_MCP_KEY", raising=False)
+    unresolved_cfg = load_mcp_server_configs(raw)[0]
+    transport = SDKMCPTransport(unresolved_cfg)
+    with pytest.raises(ValueError, match="未配置的环境变量占位符"):
+        await transport.connect()

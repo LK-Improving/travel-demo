@@ -76,7 +76,7 @@ class ExtensionManager:
     隔离保证：
     1. 仅按需通过 importlib.import_module("extensions.<name>") 延迟加载，core/ 不感知扩展存在。
     2. 子目录被裁剪删除时返回 skipped_missing，绝不抛出未捕获 ImportError。
-    3. 缺少可选重依赖（如 mcp/qdrant_client/pypdf/redis）时返回 skipped_missing_dependency，
+    3. 缺少可选重依赖（如 mcp/redis）时返回 skipped_missing_dependency，
        并提示 `uv sync --extra <name>`，不阻断主服务启动。
     """
 

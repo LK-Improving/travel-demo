@@ -12,7 +12,7 @@ from core.engine import GraphEngine
 from core.llm import LLMClient, LLMResponse, LLMStreamChunk
 from core.prompts import PromptManager
 from core.registry import ToolRegistry
-from domain.graphs.sample_graph import build_sample_graph
+from domain.graphs import build_graph
 from extensions.loader import load_enabled_extensions
 from extensions.skills import (
     InvalidSkillNameError,
@@ -56,16 +56,16 @@ def test_static_sample_skill_exists_and_loads() -> None:
 
     catalog = loader.list_catalog(guest_ctx)
     names = [entry.name for entry in catalog]
-    assert "order_refund_sop" in names
+    assert "travel_planning_sop" in names
 
-    entry = next(e for e in catalog if e.name == "order_refund_sop")
-    assert "【退款审批前四步核验清单】" not in entry.description
+    entry = next(e for e in catalog if e.name == "travel_planning_sop")
+    assert "【智游五维行程编排规范】" not in entry.description
     assert "\n" not in entry.description
 
-    doc = loader.load("order_refund_sop", guest_ctx)
+    doc = loader.load("travel_planning_sop", guest_ctx)
     assert doc is not None
     assert doc.source == "static"
-    assert "【退款审批前四步核验清单】" in doc.content
+    assert "【智游五维行程编排规范】" in doc.content
 
 
 class _CaptureSystemPromptLLM(LLMClient):
@@ -106,7 +106,7 @@ async def test_progressive_disclosure_before_run_hook_injects_only_catalog(tmp_p
     capture_llm = _CaptureSystemPromptLLM()
 
     engine = GraphEngine(
-        build_sample_graph(),
+        build_graph(),
         llm=capture_llm,
         registry=reg,
         prompts=PromptManager("domain/prompts"),
@@ -119,20 +119,20 @@ async def test_progressive_disclosure_before_run_hook_injects_only_catalog(tmp_p
     # 1. before_run Hook 注入了合并后的极简目录（静态 + 个人），绝不含完整正文
     assert len(capture_llm.captured_system_prompts) == 1
     sys_prompt = capture_llm.captured_system_prompts[0]
-    assert "order_refund_sop" in sys_prompt
+    assert "travel_planning_sop" in sys_prompt
     assert "my_briefing" in sys_prompt
-    assert "【退款审批前四步核验清单】" not in sys_prompt
+    assert "【智游五维行程编排规范】" not in sys_prompt
     assert "FULL_SECRET_PERSONAL_BODY_ONLY_FOR_LOAD_SKILL" not in sys_prompt
 
     catalog_data = state.data["skills_catalog"]
     assert all("content" not in item and "instructions" not in item for item in catalog_data)
 
     # 2. 只有调用 load_skill 时才按需加载完整 SKILL.md 正文
-    static_res = await reg.execute_tool("load_skill", {"skill_name": "order_refund_sop"}, alice_ctx)
+    static_res = await reg.execute_tool("load_skill", {"skill_name": "travel_planning_sop"}, alice_ctx)
     assert static_res.ok is True
     static_payload = json.loads(static_res.content)
     assert static_payload["source"] == "static"
-    assert "【退款审批前四步核验清单】" in static_payload["instructions"]
+    assert "【智游五维行程编排规范】" in static_payload["instructions"]
 
     personal_res = await reg.execute_tool("load_skill", {"skill_name": "my_briefing"}, alice_ctx)
     assert personal_res.ok is True
@@ -169,22 +169,22 @@ def test_personal_skills_user_and_tenant_isolation_and_override(
     )
     service.save_personal_skill(
         ctx=alice,
-        skill_name="order_refund_sop",
-        description="Alice 定制版退款核验",
-        content="ALICE_CUSTOM_REFUND_SOP",
+        skill_name="travel_planning_sop",
+        description="Alice 定制版旅行规划指南",
+        content="ALICE_CUSTOM_TRAVEL_SOP",
     )
 
     # 1. Alice 目录同时包含个人私有技能，且同名技能优先命中 personal
     alice_catalog = {e.name: e for e in service.list_catalog(alice)}
     assert "alice_private_sop" in alice_catalog
-    assert alice_catalog["order_refund_sop"].source == "personal"
-    assert service.load_skill("order_refund_sop", alice).content == "ALICE_CUSTOM_REFUND_SOP"
+    assert alice_catalog["travel_planning_sop"].source == "personal"
+    assert service.load_skill("travel_planning_sop", alice).content == "ALICE_CUSTOM_TRAVEL_SOP"
 
     # 2. Bob 完全看不到、也加载不到、也删不掉 Alice 的个人技能；同名技能仍命中静态版本
     bob_catalog = {e.name: e for e in service.list_catalog(bob)}
     assert "alice_private_sop" not in bob_catalog
-    assert bob_catalog["order_refund_sop"].source == "static"
-    assert "【退款审批前四步核验清单】" in service.load_skill("order_refund_sop", bob).content
+    assert bob_catalog["travel_planning_sop"].source == "static"
+    assert "【智游五维行程编排规范】" in service.load_skill("travel_planning_sop", bob).content
 
     with pytest.raises(FileNotFoundError):
         service.load_skill("alice_private_sop", bob)
@@ -195,8 +195,8 @@ def test_personal_skills_user_and_tenant_isolation_and_override(
         service.load_skill("alice_private_sop", alice_other_tenant)
 
     # 4. Alice 删除自己的覆盖技能后，自动回落到静态版本
-    assert service.delete_personal_skill(ctx=alice, skill_name="order_refund_sop") is True
-    assert service.load_skill("order_refund_sop", alice).source == "static"
+    assert service.delete_personal_skill(ctx=alice, skill_name="travel_planning_sop") is True
+    assert service.load_skill("travel_planning_sop", alice).source == "static"
 
 
 @pytest.mark.asyncio

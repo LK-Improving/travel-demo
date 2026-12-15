@@ -4,7 +4,7 @@
 # Stage 1: Builder (uv 多阶段构建，按 ARG EXTRAS 按需安装可选扩展依赖)
 # 用法示例：
 #   最小镜像：docker build -t lk-agent-runtime:min .
-#   按需扩展：docker build --build-arg EXTRAS="mcp,rag" -t lk-agent-runtime:rag .
+#   按需扩展：docker build --build-arg EXTRAS="mcp,memory" -t lk-agent-runtime:travel .
 # ============================================================================
 FROM python:3.12-slim AS builder
 
@@ -67,8 +67,8 @@ COPY --chown=appuser:appuser domain ./domain
 COPY --chown=appuser:appuser extensions ./extensions
 COPY --chown=appuser:appuser server ./server
 
-# 预留可写持久化数据目录（供默认 SQLite / 文件上传 / 本地嵌入式 Qdrant / 日志挂载）
-RUN mkdir -p /app/data /app/data/uploads /app/data/qdrant /app/logs \
+# 预留可写持久化数据目录（供默认 SQLite / 长期记忆 / 个人技能 / 日志挂载）
+RUN mkdir -p /app/data /app/logs \
     && chown -R appuser:appuser /app/data /app/logs
 
 # 内联生成纯 LF 换行入口脚本（避免 Windows 宿主机 CRLF 导致容器无法执行）

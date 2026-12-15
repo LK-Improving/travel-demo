@@ -6,12 +6,40 @@ import importlib
 import inspect
 import json
 import os
+import re
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
+
+_ENV_PLACEHOLDER_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+
+
+def _expand_env_placeholders(value: str) -> str:
+    """展开配置中的 ${ENV_VAR} 占位符；若环境变量存在且非空则替换，否则保留原占位符便于下游识别。"""
+
+    def _replace(match: re.Match[str]) -> str:
+        env_name = match.group(1)
+        env_val = os.getenv(env_name, "").strip()
+        return env_val if env_val else match.group(0)
+
+    return _ENV_PLACEHOLDER_RE.sub(_replace, value)
+
+
+def _expand_config_obj(obj: Any) -> Any:
+    if isinstance(obj, str):
+        return _expand_env_placeholders(obj)
+    if isinstance(obj, list):
+        return [_expand_config_obj(item) for item in obj]
+    if isinstance(obj, dict):
+        return {k: _expand_config_obj(v) for k, v in obj.items()}
+    return obj
+
+
+def _has_unresolved_placeholder(text: str | None) -> bool:
+    return bool(text and _ENV_PLACEHOLDER_RE.search(text))
 
 
 class MCPDependencyError(ModuleNotFoundError):
@@ -128,6 +156,13 @@ class SDKMCPTransport(BaseMCPTransport):
         return mcp_mod.ClientSession, mcp_mod.StdioServerParameters
 
     async def connect(self) -> None:
+        if _has_unresolved_placeholder(self.config.url) or any(
+            _has_unresolved_placeholder(v) for v in self.config.env.values()
+        ):
+            raise ValueError(
+                f"MCP Server '{self.config.name}' 包含未配置的环境变量占位符，"
+                "请先在 .env 中填写对应密钥后再连接远端 MCP。"
+            )
         client_session_cls, stdio_params_cls = self._require_mcp_sdk()
         stack = contextlib.AsyncExitStack()
         try:
@@ -243,4 +278,5 @@ def load_mcp_server_configs(raw_config: str | None = None) -> list[MCPServerConf
     else:
         raise ValueError("MCP_SERVERS_CONFIG 必须为 JSON 数组或包含 servers 字段的 JSON 对象。")
 
-    return [MCPServerConfig.model_validate(item) for item in items]
+    expanded_items = [_expand_config_obj(item) for item in items]
+    return [MCPServerConfig.model_validate(item) for item in expanded_items]

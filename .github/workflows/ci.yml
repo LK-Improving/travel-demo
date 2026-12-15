@@ -39,14 +39,12 @@ jobs:
           uv run alembic upgrade head
           uv run alembic check
 
-      - name: Run unit tests (with optional extras)
-        run: |
-          uv sync --frozen --extra dev --extra mcp --extra files --extra rag
-          uv run pytest -v
+      - name: Run unit tests (core + dev)
+        run: uv run pytest -v
 
-      - name: Run unit tests (with optional mcp & rag extras)
+      - name: Run unit tests (with optional mcp & memory extras)
         run: |
-          uv sync --frozen --extra dev --extra mcp --extra rag
+          uv sync --frozen --extra dev --extra mcp --extra memory
           uv run pytest -v
 
   docker-compose-check:
@@ -59,5 +57,4 @@ jobs:
       - name: Validate Compose profiles
         run: |
           docker compose config --quiet
-          docker compose --profile rag config --quiet
           docker compose --profile infra config --quiet

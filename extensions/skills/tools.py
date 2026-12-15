@@ -37,7 +37,7 @@ def register_skill_tools(registry: ToolRegistry, service: SkillService) -> list[
         ctx: RuntimeContext,
         skill_name: Annotated[
             str,
-            Field(description="技能名称（仅限字母、数字、下划线与连字符，例如 order_refund_sop）"),
+            Field(description="技能名称（仅限字母、数字、下划线与连字符，例如 travel_planning_sop）"),
         ],
     ) -> dict[str, Any]:
         doc = service.load_skill(skill_name, ctx)

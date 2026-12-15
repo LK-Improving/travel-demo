@@ -1,11 +1,9 @@
 # ============================================================================
-# lk-agent-runtime 容器化一键编排
+# lk-agent-runtime / 智游 容器化一键编排
 #   默认轻量启动（零外部组件，自动先跑 migrate 再启 app）：
 #     docker compose up -d --build
-#   一键拉起应用 + Qdrant（需搭配 EXTRAS=rag、ENABLED_EXTENSIONS=rag、RAG_BACKEND=qdrant）：
-#     EXTRAS=rag ENABLED_EXTENSIONS=rag RAG_BACKEND=qdrant docker compose --profile rag up -d --build
-#   完整生产基础设施（应用 + Qdrant + PostgreSQL + Redis）：
-#     EXTRAS=rag,postgres,memory docker compose --profile infra up -d --build
+#   完整生产基础设施（应用 + PostgreSQL + Redis）：
+#     EXTRAS=mcp,postgres,memory docker compose --profile infra up -d --build
 # ============================================================================
 
 x-app-build: &app-build
@@ -27,12 +25,6 @@ x-app-env: &app-env
   TRACING_ENABLED: ${TRACING_ENABLED:-false}
   TRACING_BACKEND: ${TRACING_BACKEND:-jsonl}
   ENABLED_EXTENSIONS: ${ENABLED_EXTENSIONS:-}
-  RAG_BACKEND: ${RAG_BACKEND:-memory}
-  QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
-  QDRANT_API_KEY: ${QDRANT_API_KEY:-}
-  QDRANT_PATH: ${QDRANT_PATH:-}
-  QDRANT_COLLECTION: ${QDRANT_COLLECTION:-agent_knowledge_base}
-  RAG_FALLBACK_TO_MEMORY: ${RAG_FALLBACK_TO_MEMORY:-false}
   AUTO_MIGRATE: "false"
 
 services:
@@ -77,27 +69,6 @@ services:
       start_period: 15s
     restart: unless-stopped
 
-  # 可选轻量向量库 Qdrant（通过 `--profile rag` 或 `--profile infra` 按需拉起）
-  qdrant:
-    image: qdrant/qdrant:v1.13.4
-    profiles: ["rag", "infra"]
-    ports:
-      - "${QDRANT_PORT:-6333}:6333"
-      - "${QDRANT_GRPC_PORT:-6334}:6334"
-    volumes:
-      - qdrant_data:/qdrant/storage
-    healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333 && printf \"GET /readyz HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200\" <&3'",
-        ]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-    restart: unless-stopped
-
   # 可选正式环境 PostgreSQL（通过 `--profile infra` 按需拉起）
   postgres:
     image: postgres:16-alpine
@@ -135,6 +106,5 @@ services:
 volumes:
   agent_data:
   agent_logs:
-  qdrant_data:
   postgres_data:
   redis_data:

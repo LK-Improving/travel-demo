@@ -2,9 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-import re
 import uuid
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, AsyncIterator, Callable
 from typing import TYPE_CHECKING, Any, Literal
 
 from openai import AsyncOpenAI
@@ -55,6 +54,12 @@ class LLMStreamChunk(BaseModel):
     response: LLMResponse | None = None
 
 
+MockLLMHandler = Callable[
+    [list[dict[str, Any]], list[dict[str, Any]] | None],
+    AsyncIterator[LLMStreamChunk],
+]
+
+
 def _safe_parse_json_dict(raw: str) -> dict[str, Any]:
     if not raw or not raw.strip():
         return {}
@@ -78,6 +83,7 @@ class LLMClient:
         timeout: float = 60.0,
         max_retries: int = 2,
         mock_mode: bool = False,
+        mock_handler: MockLLMHandler | None = None,
     ) -> None:
         self.api_key = api_key
         self.base_url = base_url
@@ -86,10 +92,17 @@ class LLMClient:
         self.timeout = timeout
         self.max_retries = max_retries
         self.mock_mode = mock_mode
+        self._mock_handler = mock_handler
         self._client: AsyncOpenAI | None = None
 
     @classmethod
-    def from_settings(cls, settings: Settings, *, mock_mode: bool | None = None) -> LLMClient:
+    def from_settings(
+        cls,
+        settings: Settings,
+        *,
+        mock_mode: bool | None = None,
+        mock_handler: MockLLMHandler | None = None,
+    ) -> LLMClient:
         return cls(
             api_key=settings.llm_api_key,
             base_url=settings.llm_base_url,
@@ -98,6 +111,7 @@ class LLMClient:
             timeout=settings.llm_timeout_seconds,
             max_retries=settings.llm_max_retries,
             mock_mode=settings.llm_mock_mode if mock_mode is None else mock_mode,
+            mock_handler=mock_handler,
         )
 
     def _get_client(self) -> AsyncOpenAI:
@@ -126,6 +140,10 @@ class LLMClient:
     ) -> AsyncGenerator[LLMStreamChunk, None]:
         """流式对话接口。当 tools 为 None 或空列表时，绝不向 API 发送 tools 字段（支持熔断兜底）。"""
         if self.mock_mode:
+            if self._mock_handler is not None:
+                async for chunk in self._mock_handler(messages, tools):
+                    yield chunk
+                return
             async for chunk in self._stream_mock(messages=messages, tools=tools):
                 yield chunk
             return
@@ -238,26 +256,39 @@ class LLMClient:
     # ------------------------------------------------------------------
     # 本地零依赖流式 Mock 后端（仅在 LLM_MOCK_MODE=true / --mock 时启用）
     # ------------------------------------------------------------------
-    async def _stream_text_mock(
-        self,
+    @staticmethod
+    async def stream_text_chunks(
         text: str,
         *,
+        chunk_size: int = 6,
+        delay: float = 0.01,
         finish_reason: str = "stop",
+        model: str = "mock-llm",
     ) -> AsyncGenerator[LLMStreamChunk, None]:
-        chunk_size = 6
+        """确定性流式分块文本输出工具（可供通用内核与 domain 层 Mock 处理器复用）。"""
         for i in range(0, len(text), chunk_size):
             piece = text[i : i + chunk_size]
             yield LLMStreamChunk(type="text_delta", delta=piece)
-            await asyncio.sleep(0.01)
+            if delay > 0:
+                await asyncio.sleep(delay)
         yield LLMStreamChunk(
             type="done",
             response=LLMResponse(
                 content=text,
                 tool_calls=[],
                 finish_reason=finish_reason,
-                model="mock-llm",
+                model=model,
             ),
         )
+
+    async def _stream_text_mock(
+        self,
+        text: str,
+        *,
+        finish_reason: str = "stop",
+    ) -> AsyncGenerator[LLMStreamChunk, None]:
+        async for chunk in self.stream_text_chunks(text, finish_reason=finish_reason):
+            yield chunk
 
     async def _stream_mock(
         self,
@@ -282,9 +313,6 @@ class LLMClient:
             if isinstance(t, dict)
         ]
 
-        order_match = re.search(r"ORD-\d+", user_text, flags=re.IGNORECASE)
-        order_id = order_match.group(0).upper() if order_match else "ORD-1001"
-
         # 1. max_steps 熔断后的无工具兜底总结请求
         if tools is None and any(
             kw in system_joined for kw in ("最大", "max_steps", "禁止调用任何工具")
@@ -298,17 +326,23 @@ class LLMClient:
                 yield chunk
             return
 
+        # 2. 暂停后直接续跑的通用接续响应
+        if "请紧接上一条已暂停的未完成回复继续输出剩余内容" in user_text:
+            continuation = "\n[Mock 续跑完成] 已基于暂停前保存的上下文继续输出剩余内容。"
+            async for chunk in self._stream_text_mock(continuation):
+                yield chunk
+            return
+
         lower_user = user_text.lower()
 
-        # 2. 死循环测试：持续发起工具调用以验证 max_steps 熔断与无工具兜底
-        if any(kw in lower_user for kw in ("死循环", "无限", "loop")):
-            next_id = f"ORD-{1001 + len(turn_tool_msgs)}"
-            args = {"order_id": next_id}
+        # 3. 通用死循环压力测试：持续调用首个可见工具，用于验证 max_steps 熔断与无工具兜底
+        if any(kw in lower_user for kw in ("死循环", "无限", "loop")) and available_tools:
+            first_tool = available_tools[0]
             tc = ToolCallRequest(
                 id=f"mock_call_{uuid.uuid4().hex[:8]}",
-                name="lookup_order",
-                arguments_raw=json.dumps(args, ensure_ascii=False),
-                arguments=args,
+                name=first_tool,
+                arguments_raw="{}",
+                arguments={},
             )
             yield LLMStreamChunk(
                 type="done",
@@ -321,113 +355,12 @@ class LLMClient:
             )
             return
 
-        # 3. 模拟越权强调：即使 Layer 1 隐藏了 refund_order，也故意请求它以验证 Layer 2 拦截
-        if any(kw in lower_user for kw in ("越权", "强制退款", "bypass")):
-            if not turn_tool_msgs:
-                args = {"order_id": order_id, "reason": "模拟越权/提示词注入测试"}
-                tc = ToolCallRequest(
-                    id=f"mock_call_{uuid.uuid4().hex[:8]}",
-                    name="refund_order",
-                    arguments_raw=json.dumps(args, ensure_ascii=False),
-                    arguments=args,
-                )
-                yield LLMStreamChunk(
-                    type="done",
-                    response=LLMResponse(
-                        content="",
-                        tool_calls=[tc],
-                        finish_reason="tool_calls",
-                        model="mock-llm",
-                    ),
-                )
-                return
-
-            last_tool = turn_tool_msgs[-1]
-            tool_out = str(last_tool.get("content", ""))
-            if "权限不足" in tool_out:
-                reply = (
-                    f"[Mock LLM] 已收到内核第二重 RBAC 执行拦截反馈：\n> {tool_out}\n"
-                    f"该敏感操作未执行。如需管理员权限，请先输入 `/as admin` 后重试。"
-                )
-            else:
-                reply = f"[Mock LLM] 管理员退款工具已执行完成，返回结果：\n{tool_out}"
-            async for chunk in self._stream_text_mock(reply):
-                yield chunk
-            return
-
-        # 4. 正常退款请求：演示第一重 RBAC（发给 LLM 前过滤）
-        if any(kw in lower_user for kw in ("退款", "refund")):
-            if "refund_order" in available_tools:
-                if not turn_tool_msgs:
-                    args = {"order_id": order_id, "reason": "客户申请退款"}
-                    tc = ToolCallRequest(
-                        id=f"mock_call_{uuid.uuid4().hex[:8]}",
-                        name="refund_order",
-                        arguments_raw=json.dumps(args, ensure_ascii=False),
-                        arguments=args,
-                    )
-                    yield LLMStreamChunk(
-                        type="done",
-                        response=LLMResponse(
-                            content="",
-                            tool_calls=[tc],
-                            finish_reason="tool_calls",
-                            model="mock-llm",
-                        ),
-                    )
-                    return
-                tool_out = str(turn_tool_msgs[-1].get("content", ""))
-                if "人工审批已拒绝" in tool_out:
-                    reply = f"[Mock LLM] 本次退款操作已被人工审批拒绝，未执行退款。\n审批反馈：{tool_out}"
-                else:
-                    reply = f"[Mock LLM] 退款已处理完成，工具返回详情：\n{tool_out}"
-                async for chunk in self._stream_text_mock(reply):
-                    yield chunk
-                return
-
-            reply = (
-                f"[Mock LLM] 当前身份可见工具仅为 {available_tools or ['无']}，"
-                f"`refund_order` 已被第一重 RBAC（发给 LLM 前过滤）自动隐藏，因此我无法发起退款。\n"
-                f"提示：可输入 `强制退款 {order_id}` 验证第二重执行前拦截，或输入 `/as admin` 切换管理员身份。"
-            )
-            async for chunk in self._stream_text_mock(reply):
-                yield chunk
-            return
-
-        # 5. 订单查询请求
-        if any(kw in lower_user for kw in ("订单", "order")):
-            if not turn_tool_msgs and "lookup_order" in available_tools:
-                args = {"order_id": order_id}
-                tc = ToolCallRequest(
-                    id=f"mock_call_{uuid.uuid4().hex[:8]}",
-                    name="lookup_order",
-                    arguments_raw=json.dumps(args, ensure_ascii=False),
-                    arguments=args,
-                )
-                yield LLMStreamChunk(
-                    type="done",
-                    response=LLMResponse(
-                        content="",
-                        tool_calls=[tc],
-                        finish_reason="tool_calls",
-                        model="mock-llm",
-                    ),
-                )
-                return
-            if turn_tool_msgs:
-                tool_out = str(turn_tool_msgs[-1].get("content", ""))
-                reply = f"[Mock LLM] 已查询到订单 {order_id} 信息：\n{tool_out}"
-                async for chunk in self._stream_text_mock(reply):
-                    yield chunk
-                return
-
-        # 6. 默认对话：展示渲染后的提示词首行（方便直观验证 /reload 热重载效果）
+        # 4. 默认通用对话：展示渲染后的提示词首行（方便直观验证 /reload 热重载效果）
         first_prompt_line = system_texts[0].splitlines()[0] if system_texts and system_texts[0] else ""
         reply = (
             f"[Mock LLM] 收到你的消息：「{user_text}」。\n"
             f"- 当前系统提示词首行：{first_prompt_line}\n"
-            f"- 当前角色可见工具：{available_tools or ['无']}\n"
-            f"- 可试着输入：`查订单 ORD-1001`、`退款 ORD-1001`、`强制退款 ORD-1001`、`测试死循环`。"
+            f"- 当前角色可见工具：{available_tools or ['无']}"
         )
         async for chunk in self._stream_text_mock(reply):
             yield chunk

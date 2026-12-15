@@ -21,7 +21,7 @@ from core.llm import LLMClient
 from core.observability import Tracer
 from core.prompts import PromptManager
 from core.registry import registry
-from domain.graphs.sample_graph import build_sample_graph
+from domain.graphs import build_graph, get_mock_llm_handler
 
 # 快捷身份预设（方便使用 `/as guest`、`/as user`、`/as admin` 快速测越权）
 ROLE_PRESETS: dict[str, tuple[str, list[str]]] = {
@@ -91,6 +91,7 @@ def _print_banner(
         "  [cyan]/tools \\[schema][/]       查看工具 RBAC 权限矩阵（加 schema 查看隐藏 ctx 后的 OpenAI Schema）\n"
         "  [cyan]/approve \\[意见][/]        批准当前挂起的高危工具人工审批并恢复执行\n"
         "  [cyan]/reject \\[原因][/]         拒绝当前挂起的高危工具人工审批并恢复执行\n"
+        "  [cyan]/continue \\[补充][/]       从 paused 暂停态无缝续跑（可不传文案直接继续或附带微调要求）\n"
         "  [cyan]/state[/]                查看当前 RuntimeContext 与 AgentState 状态快照\n"
         "  [cyan]/reload[/]               热重载 domain/prompts/*.yaml 提示词（无需重启）\n"
         "  [cyan]/reset[/]                重置对话历史与会话 ID（保留当前身份）\n"
@@ -165,6 +166,14 @@ def _print_state(
         (
             f"{state.pending_approval.approval_id} ({state.pending_approval.tool_name})"
             if state.pending_approval
+            else "None"
+        ),
+    )
+    table.add_row(
+        "paused_state",
+        (
+            f"node={state.paused_state.node} (partial={len(state.paused_state.partial_text)} chars)"
+            if state.paused_state
             else "None"
         ),
     )
@@ -304,6 +313,21 @@ def _render_event(
             f"id={escape(str(data.get('approval_id')))} | "
             f"审批人={escape(str(data.get('reviewer_id')))}[/]"
         )
+    elif et == EventType.RUN_PAUSED:
+        if stream_state["streaming_text"]:
+            sys.stdout.write("\n")
+            sys.stdout.flush()
+            stream_state["streaming_text"] = False
+        console.print(
+            Panel(
+                f"断点 Checkpoint：{escape(str(data.get('checkpoint_id')))}\n"
+                f"恢复节点：{escape(str(data.get('resume_node')))}\n"
+                f"暂停原因：{escape(str(data.get('reason')))}\n"
+                "提示：输入 [bold green]/continue[/] 直接继续生成，或 [bold cyan]/continue 补充要求[/] 微调后续跑。",
+                title="⏸ 已暂停 · 进度已保存",
+                border_style="yellow",
+            )
+        )
     elif et == EventType.TOOL_RESULT:
         ok = bool(data.get("ok"))
         color = "green" if ok else "red"
@@ -364,7 +388,11 @@ async def main() -> None:
     prompts = PromptManager(settings.prompts_path)
     prompts.reload()
 
-    llm = LLMClient.from_settings(settings, mock_mode=mock_mode)
+    llm = LLMClient.from_settings(
+        settings,
+        mock_mode=mock_mode,
+        mock_handler=get_mock_llm_handler(),
+    )
     checkpoint_store = MemoryCheckpointStore()
     tracer = Tracer(
         enabled=settings.tracing_enabled,
@@ -386,7 +414,7 @@ async def main() -> None:
             )
             await extension_manager.startup()
 
-    graph = build_sample_graph()
+    graph = build_graph()
     engine = GraphEngine(
         graph,
         llm=llm,
@@ -482,6 +510,15 @@ async def main() -> None:
                         _render_event(console, event, stream_state, raw_events=args.raw_events)
                 except PermissionError as exc:
                     console.print(f"[bold red]🛡 {escape(str(exc))}[/]")
+                continue
+            if cmd == "/continue":
+                if state.paused_state is None:
+                    console.print("[yellow]当前会话不处于 paused 暂停状态。[/]")
+                    continue
+                supplement = " ".join(cmd_args).strip() or None
+                stream_state = {"streaming_text": False}
+                async for event in engine.aresume_paused(state, ctx, user_input=supplement):
+                    _render_event(console, event, stream_state, raw_events=args.raw_events)
                 continue
 
             console.print(f"[yellow]未知命令：{cmd}，输入 /help 查看所有内置命令。[/]")

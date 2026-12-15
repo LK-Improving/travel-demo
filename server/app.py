@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -14,11 +13,13 @@ from core.llm import LLMClient
 from core.observability import Tracer, create_tracer
 from core.prompts import PromptManager
 from core.registry import registry
-from domain.graphs.sample_graph import build_sample_graph
+from domain.graphs import build_graph, get_mock_llm_handler
 from server.chat import router as chat_router
 from server.dependencies import ServiceContainer
 from server.middleware import (
+    BaseSessionCancelManager,
     BaseSessionLockManager,
+    InMemorySessionCancelManager,
     InMemorySessionLockManager,
     SessionConcurrencyLockMiddleware,
 )
@@ -32,17 +33,22 @@ def create_app(
     checkpoint_store: BaseCheckpointStore | None = None,
     tracer: Tracer | None = None,
     lock_manager: BaseSessionLockManager | None = None,
+    cancel_manager: BaseSessionCancelManager | None = None,
     llm_client: LLMClient | None = None,
-    files_store: Any = None,
     auto_create_tables: bool = False,
 ) -> FastAPI:
     """构建 FastAPI 服务实例（支持生产 uvicorn 启动与单测依赖注入）。"""
     effective_settings = settings or get_settings()
     prompts = PromptManager(effective_settings.prompts_path)
-    llm = llm_client or LLMClient.from_settings(effective_settings, mock_mode=mock_mode)
+    llm = llm_client or LLMClient.from_settings(
+        effective_settings,
+        mock_mode=mock_mode,
+        mock_handler=get_mock_llm_handler(),
+    )
     store = checkpoint_store or create_checkpoint_store(effective_settings)
     obs_tracer = tracer or create_tracer(effective_settings)
     session_locks = lock_manager or InMemorySessionLockManager()
+    session_cancels = cancel_manager or InMemorySessionCancelManager()
 
     # 按需安全加载 extensions/（即使整个 extensions/ 目录被裁剪删除也不影响主服务运行）
     extension_manager: Any = None
@@ -59,7 +65,7 @@ def create_app(
         except ImportError:
             extension_manager = None
 
-    graph = build_sample_graph()
+    graph = build_graph()
     engine = GraphEngine(
         graph,
         llm=llm,
@@ -85,6 +91,7 @@ def create_app(
         tracer=obs_tracer,
         engine=engine,
         lock_manager=session_locks,
+        cancel_manager=session_cancels,
         extension_manager=extension_manager,
     )
 
@@ -110,8 +117,6 @@ def create_app(
         lifespan=lifespan,
     )
     application.state.container = container
-    if files_store is not None:
-        application.state.files_store = files_store
 
     # 注册纯 ASGI 同会话并发锁中间件（不缓冲 SSE，且全流式生命周期持锁）
     application.add_middleware(
@@ -122,12 +127,6 @@ def create_app(
 
     application.include_router(chat_router)
     application.include_router(resume_router)
-
-    # 安全挂载文件上传子路由：若 extensions/files 被裁剪删除，自动跳过不报 ImportError
-    with contextlib.suppress(ImportError):
-        from server.api.files import router as files_router
-
-        application.include_router(files_router)
 
     @application.get("/health", tags=["system"])
     async def health() -> dict[str, Any]:

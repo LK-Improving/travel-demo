@@ -43,8 +43,16 @@ class HeuristicMemoryExtractor(BaseMemoryExtractor):
         r"(?:我对)([\u4e00-\u9fffA-Za-z0-9]+)(?:过敏|忌口)",
         re.IGNORECASE,
     )
+    _DIET_AVOID_RE = re.compile(
+        r"(?:不吃|忌吃|少吃)(?:太)?([\u4e00-\u9fff]{1,6})",
+        re.IGNORECASE,
+    )
+    _PACE_RE = re.compile(
+        r"(?:节奏|行程|旅行)(?:偏向?|想)?(舒缓|轻松|慢游|紧凑|特种兵)",
+        re.IGNORECASE,
+    )
     _PREF_GENERIC_RE = re.compile(
-        r"(?:我喜欢|我偏好|我习惯|I prefer\s+)([^，。,.!！?？;\n]{2,40})",
+        r"(?:我喜欢|我偏好|我习惯|喜欢|偏好|I prefer\s+)([^，。,.!！?？;\n]{2,40})",
         re.IGNORECASE,
     )
 
@@ -167,7 +175,7 @@ class HeuristicMemoryExtractor(BaseMemoryExtractor):
                 )
             )
 
-        # 7. 过敏 / 禁忌约束
+        # 7. 过敏 / 饮食禁忌约束
         if m := self._ALLERGY_RE.search(text):
             allergen = m.group(1).strip()
             candidates.append(
@@ -177,6 +185,31 @@ class HeuristicMemoryExtractor(BaseMemoryExtractor):
                     memory_key=f"constraint:allergy:{allergen.lower()}",
                     importance=0.95,
                     tags=["constraint", "allergy"],
+                )
+            )
+        if m := self._DIET_AVOID_RE.search(text):
+            avoid_item = m.group(1).strip()
+            if avoid_item:
+                candidates.append(
+                    MemoryCandidate(
+                        content=f"用户饮食偏好：不吃{avoid_item}",
+                        category="constraint",
+                        memory_key=f"constraint:diet:{avoid_item.lower()}",
+                        importance=0.88,
+                        tags=["constraint", "diet"],
+                    )
+                )
+
+        # 7.5 节奏偏好（槽位 pref:pace）
+        if m := self._PACE_RE.search(text):
+            pace = m.group(1).strip()
+            candidates.append(
+                MemoryCandidate(
+                    content=f"用户偏好{pace}节奏",
+                    category="preference",
+                    memory_key="pref:pace",
+                    importance=0.82,
+                    tags=["preference", "pace"],
                 )
             )
 
@@ -208,16 +241,20 @@ class HeuristicMemoryExtractor(BaseMemoryExtractor):
                         )
                     )
 
-        # 9. 兜底通用偏好提取（当未命中上述显式槽位时）
-        if not candidates and (m := self._PREF_GENERIC_RE.search(text)):
+        # 9. 兜底通用偏好提取（当包含显式“喜欢/偏好”且未与语言/风格/主题槽位重复时）
+        if m := self._PREF_GENERIC_RE.search(text):
             pref_val = m.group(1).strip()
-            if pref_val:
+            already_covered = any(
+                c.memory_key in {"pref:language", "pref:response_style", "pref:theme"}
+                for c in candidates
+            )
+            if pref_val and not already_covered:
                 candidates.append(
                     MemoryCandidate(
                         content=f"用户偏好：{pref_val}",
                         category="preference",
                         memory_key=None,
-                        importance=0.72,
+                        importance=0.76,
                         tags=["preference"],
                     )
                 )

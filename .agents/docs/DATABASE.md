@@ -20,7 +20,7 @@
 | `graph_name` | `String(128)` | Not Null | 图名称 |
 | `user_id` | `String(128)` | Not Null, Index | 触发用户 ID |
 | `tenant_id` | `String(128)` | Not Null, Default `'default'` | 租户 ID |
-| `status` | `String(32)` | Not Null, Index | `awaiting_approval` / `completed` / `max_steps_fallback` / `error` |
+| `status` | `String(32)` | Not Null, Index | `running` / `paused` / `awaiting_approval` / `completed` / `max_steps_fallback` / `error` |
 | `step_count` | `Integer` | Not Null, Default `0` | 本轮执行步数 |
 | `state_json` | `Text` | Not Null | `AgentState` 序列化 JSON（严禁含图片 Base64） |
 | `metadata_json` | `Text` | Not Null, Default `'{}'` | 附加元数据 JSON |
@@ -50,9 +50,7 @@
 
 | 扩展 | 默认路径 / 后端 | 表 / 索引结构 | 隔离键 |
 | --- | --- | --- | --- |
-| `extensions/files` | 本地沙箱目录 `data/uploads/` | `<attachment_id><ext>` + `<attachment_id>.meta.json` | `owner_tenant_id` + `owner_user_id` + `allowed_roles` |
 | `extensions/skills` | `data/personal_skills.db`（`sqlite3`）或内存 | `personal_skills`（PK: `tenant_id, user_id, name`） | `tenant_id` + `user_id` |
 | `extensions/memory` | `data/user_memories.db`（`sqlite3`）或内存 | `user_memories`（索引：`scope_active`, `scope_hash`；含 `is_active`, `superseded_by`） | `tenant_id` + `user_id` |
-| `extensions/rag` | 纯 Python 内存，或 Qdrant（远程 `QDRANT_URL` / 本地 `QDRANT_PATH`） | Collection + 幂等 `KEYWORD` Payload 索引：`tenant_id`、`allowed_roles` | `tenant_id` + `allowed_roles` |
 
-> **边界原则**：Qdrant Collection 与 Payload 索引由 `extensions/rag/engines.py` 的 `QdrantRetriever.ensure_collection_and_indexes()` 幂等管理，严禁写入 Alembic。
+> **边界原则**：扩展层的独立 SQLite 存储由各扩展自行管理，严禁写入核心 Alembic 迁移。
