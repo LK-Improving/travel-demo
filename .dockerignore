@@ -40,3 +40,8 @@ logs/
 Thumbs.db
 .vscode
 .idea
+
+# Frontend dependencies & build outputs
+web/node_modules/
+web/dist/
+

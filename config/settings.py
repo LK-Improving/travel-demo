@@ -73,6 +73,10 @@ class Settings(BaseSettings):
         default=True,
         description="开发模式允许通过 X-User-Id / X-User-Roles 注入测试身份；生产环境应关闭并接入统一鉴权",
     )
+    server_cors_origins: str = Field(
+        default="http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173",
+        description="逗号分隔的允许跨域前端 Origin（本地 dev 默认放行 Vite 端口；留空则不挂载 CORS）",
+    )
 
     # --- 可插拔扩展动态开关 ---
     enabled_extensions: str = Field(default="", description="逗号分隔的启用扩展名")
@@ -90,6 +94,10 @@ class Settings(BaseSettings):
     @property
     def enabled_extensions_list(self) -> list[str]:
         return [ext.strip().lower() for ext in self.enabled_extensions.split(",") if ext.strip()]
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [origin.strip() for origin in self.server_cors_origins.split(",") if origin.strip()]
 
     @property
     def prompts_path(self) -> Path:

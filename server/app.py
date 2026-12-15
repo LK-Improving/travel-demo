@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from config.settings import Settings, get_settings
 from core.checkpoint import BaseCheckpointStore, create_checkpoint_store
@@ -124,6 +125,17 @@ def create_app(
         lock_manager=session_locks,
         wait_seconds=effective_settings.session_lock_wait_seconds,
     )
+
+    # 按需挂载纯 ASGI CORS 中间件（位于最外层，不缓冲 SSE 且确保 409 冲突响应也携带 CORS 头）
+    if effective_settings.cors_origins_list:
+        application.add_middleware(
+            CORSMiddleware,
+            allow_origins=effective_settings.cors_origins_list,
+            allow_credentials=True,
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+            allow_headers=["*"],
+            expose_headers=["X-Session-Id", "X-Trace-Id", "X-Session-Lock", "X-Approval-Id"],
+        )
 
     application.include_router(chat_router)
     application.include_router(resume_router)
