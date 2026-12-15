@@ -542,20 +542,42 @@ def build_mock_city_dataset(city: str) -> dict[str, Any]:
     }
 
 
+def _format_weather_trend(forecasts: list[dict[str, Any]]) -> str:
+    """将多日天气合并为自然、无重复（绝不出现『晴转晴转多云』）的趋势描述。"""
+    tokens: list[str] = []
+    for fc in forecasts:
+        raw = str(fc.get("day_weather", "")).strip()
+        for part in raw.split("转"):
+            p = part.strip()
+            if p and (not tokens or tokens[-1] != p):
+                tokens.append(p)
+    if not tokens:
+        return "适宜出行"
+    if len(tokens) == 1:
+        return tokens[0]
+    if len(tokens) == 2:
+        return f"{tokens[0]}转{tokens[1]}"
+    if tokens[0] == tokens[-1] == "晴" and len(tokens) == 3:
+        return f"晴间{tokens[1]}"
+    if "小雨" in tokens and tokens[-1] == "晴":
+        return "小雨转晴" if tokens[0] == "小雨" else f"{tokens[0]}间小雨转晴"
+    return f"{tokens[0]}转{tokens[-1]}"
+
+
 def mock_weather_query(city: str) -> dict[str, Any]:
     ds = build_mock_city_dataset(city)
+    forecasts = ds["forecasts"]
+    low_temp = min(int(f["temp_low"]) for f in forecasts)
+    high_temp = max(int(f["temp_high"]) for f in forecasts)
+    trend = _format_weather_trend(forecasts)
     return {
         "ok": True,
         "source": "amap_mock",
         "city": ds["city"],
         "adcode": ds["adcode"],
         "live": ds["live"],
-        "forecasts": ds["forecasts"],
-        "summary": (
-            f"{ds['city']}未来3日天气："
-            f"{ds['forecasts'][0]['day_weather']}转{ds['forecasts'][1]['day_weather']}，"
-            f"{ds['forecasts'][0]['temp_low']}~{ds['forecasts'][2]['temp_high']}°C"
-        ),
+        "forecasts": forecasts,
+        "summary": f"{ds['city']}未来3日天气：{trend}，{low_temp}~{high_temp}°C",
     }
 
 
@@ -678,6 +700,24 @@ def mock_direction_plan(
             "duration_minutes": 18,
             "estimated_cost": 22,
             "route_summary": f"打车/自驾从{origin}至{destination}约 18 分钟（6.4 公里），预估车费约 ¥22。",
+        }
+    non_subway_cities = {"大理", "丽江", "三亚", "桂林", "泉州"}
+    if norm_city in non_subway_cities:
+        return {
+            "ok": True,
+            "source": "amap_mock",
+            "city": norm_city,
+            "mode": "transit",
+            "origin": origin,
+            "destination": destination,
+            "distance_km": 6.0,
+            "duration_minutes": 20,
+            "estimated_cost": 5,
+            "subway_line": "景区接驳专线 / 城市公交直达",
+            "route_summary": (
+                f"从{origin}乘接驳专线直达{destination}，全程约 20 分钟（票价 ¥5），"
+                "同片区串联无跨区折返。"
+            ),
         }
     return {
         "ok": True,

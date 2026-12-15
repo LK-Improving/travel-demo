@@ -44,6 +44,20 @@ DIRECT_RESUME_CONTINUATION_PROMPT = (
 )
 
 
+def _build_direct_resume_prompt(partial_text: str) -> str:
+    """构造面向真实 LLM 与 Mock 后端的通用无损续写指令，显式标明已输出前缀与截断位置。"""
+    tail_excerpt = partial_text[-80:] if len(partial_text) > 80 else partial_text
+    return (
+        f"{DIRECT_RESUME_CONTINUATION_PROMPT}\n"
+        f"以下是暂停前已向用户输出的前缀文本（共 {len(partial_text)} 个字符，截断结尾为：`{tail_excerpt}`）：\n"
+        f"<<<PARTIAL_PREFIX_START>>>\n{partial_text}\n<<<PARTIAL_PREFIX_END>>>\n"
+        "请严格遵守：\n"
+        "1. 紧接上述前缀的最后一个字符无缝续写剩余部分，先补全被截断的词句，不要添加开场白或额外分隔符；\n"
+        "2. 严格保持前文原有的 Markdown 标题层级（如 `###` / `####`）与列表结构；\n"
+        "3. 严禁重复已生成的任何段落，严禁跳过中间尚未输出的章节，也严禁重复调用已完成并返回结果的工具。"
+    )
+
+
 async def _anext_with_cancel(
     iterator: AsyncIterator[_T],
     cancel_event: asyncio.Event | None,
@@ -399,9 +413,9 @@ class EngineRuntime:
             *state.messages,
         ]
 
-        # 若是从 paused 状态直接续跑且历史末尾为半截 assistant 回复，附加瞬态接续提示（不污染 state.messages）
+        # 若是从 paused 状态直接续跑且历史末尾为半截 assistant 回复，附加含前缀截断位置的瞬态接续提示（不污染 state.messages）
         resume_mode = state.data.pop("resume_mode", None)
-        state.data.pop("resume_partial_text", None)
+        resume_partial_text = str(state.data.pop("resume_partial_text", "") or "")
         if (
             resume_mode == "paused_direct"
             and state.messages
@@ -409,10 +423,11 @@ class EngineRuntime:
             and not state.messages[-1].get("tool_calls")
         ):
             self._merging_partial_assistant = True
+            effective_partial = resume_partial_text or str(state.messages[-1].get("content", ""))
             request_messages.append(
                 {
                     "role": "user",
-                    "content": DIRECT_RESUME_CONTINUATION_PROMPT,
+                    "content": _build_direct_resume_prompt(effective_partial),
                 }
             )
 
@@ -510,7 +525,7 @@ class EngineRuntime:
                 yield ev
             return
 
-        # 模型直接输出最终回答（若为 paused 直接续跑，则将新增续写合并回原半截 assistant 消息）
+        # 模型直接输出最终回答（若为 paused 直接续跑，则将新增续写合并回原半截 assistant 消息与 final_answer）
         self._streamed_parts.clear()
         if (
             self._merging_partial_assistant
@@ -520,6 +535,7 @@ class EngineRuntime:
         ):
             merged_content = f"{state.messages[-1].get('content', '')}{final_response.content}"
             state.messages[-1]["content"] = merged_content
+            state.final_answer = merged_content
             text_done_payload: dict[str, Any] = {
                 "content": final_response.content,
                 "full_content": merged_content,
@@ -528,13 +544,13 @@ class EngineRuntime:
             }
         else:
             state.add_assistant_message(content=final_response.content)
+            state.final_answer = final_response.content
             text_done_payload = {
                 "content": final_response.content,
                 "usage": final_response.usage,
             }
 
         self._merging_partial_assistant = False
-        state.final_answer = final_response.content
         state.data["needs_continue"] = False
         yield AgentEvent(
             type=EventType.TEXT_DONE,

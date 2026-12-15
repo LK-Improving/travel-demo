@@ -252,14 +252,16 @@ async def test_engine_pause_mid_stream_and_direct_resume_without_repeating_tool(
     assert resume_events[-1].data["status"] == "completed"
     # 关键断言：已完成工具绝不重复执行
     assert tool_calls_counter == ["alpha"]
-    # 半截文本与续写文本已无缝合并到最终 assistant 消息中
+    # 半截文本与续写文本已无缝合并到最终 assistant 消息、state.final_answer 及 run_end.final_answer 中
     assert resumed_state.messages[-1]["role"] == "assistant"
-    assert "【前半段A】" in resumed_state.messages[-1]["content"]
-    assert "【直接续写完成】" in resumed_state.messages[-1]["content"]
+    assert resumed_state.messages[-1]["content"] == "【前半段A】【直接续写完成】"
+    assert resumed_state.final_answer == "【前半段A】【直接续写完成】"
+    assert resume_events[-1].data["final_answer"] == "【前半段A】【直接续写完成】"
 
     final_ckpt = await store.get_latest_checkpoint("s_pause_direct")
     assert final_ckpt is not None
     assert final_ckpt.status == "completed"
+    assert final_ckpt.state.final_answer == "【前半段A】【直接续写完成】"
 
 
 @pytest.mark.asyncio
@@ -480,7 +482,7 @@ async def test_server_cancel_releases_lock_and_supports_direct_and_supplement_re
         direct_frames = _parse_sse_frames(resume_direct_resp.text)
         assert direct_frames[-1][0] == "run_end"
         assert direct_frames[-1][1]["data"]["status"] == "completed"
-        assert "【直接续写完成】" in direct_frames[-1][1]["data"]["final_answer"]
+        assert direct_frames[-1][1]["data"]["final_answer"] == "【前半段A】【直接续写完成】"
         assert tool_invocations == ["alpha"]  # 绝不重复调用已完成工具
         assert lock_manager.active_sessions() == []
 

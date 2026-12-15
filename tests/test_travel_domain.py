@@ -22,7 +22,13 @@ from domain.tools import (
     register_amap_tools,
 )
 from extensions.mcp import MCPBridgeManager
-from extensions.memory import HeuristicMemoryExtractor, MemoryService, SQLiteMemoryStore
+from extensions.memory import (
+    HeuristicMemoryExtractor,
+    InMemoryMemoryStore,
+    MemoryCandidate,
+    MemoryService,
+    SQLiteMemoryStore,
+)
 
 
 @pytest.mark.asyncio
@@ -277,3 +283,169 @@ async def test_travel_pause_and_supplement_coffee_does_not_repeat_weather(
     assert resumed_tools == ["amap_maps_text_search"]
     assert resume_events[-1].data["status"] == "completed"
     assert "室内咖啡馆" in resumed_state.final_answer
+
+
+@pytest.mark.asyncio
+async def test_dali_pause_mid_text_and_direct_resume_matches_full_output_without_crosstalk(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("AMAP_MAPS_API_KEY", raising=False)
+    monkeypatch.setenv("LLM_MOCK_MODE", "true")
+
+    reg = ToolRegistry()
+    register_amap_tools(reg)
+
+    mem_store = InMemoryMemoryStore()
+    mem_store.upsert_memory(
+        tenant_id="default",
+        user_id="traveler_dali",
+        candidate=MemoryCandidate(
+            content="用户偏好舒缓节奏",
+            category="preference",
+            memory_key="pref:pace",
+        ),
+    )
+    mem_service = MemoryService(store=mem_store, extractor=HeuristicMemoryExtractor())
+
+    prompt_text = "大理3天2晚洱海慢游，预算2500，想住海景民宿"
+    llm = LLMClient(mock_mode=True, mock_handler=get_mock_llm_handler())
+    store = MemoryCheckpointStore()
+    engine = GraphEngine(
+        build_travel_graph(),
+        llm=llm,
+        registry=reg,
+        prompts=PromptManager("domain/prompts"),
+        checkpoint_store=store,
+        before_run_hooks=[mem_service.make_before_run_hook()],
+    )
+
+    # 1. 基线：未暂停的完整大理行程输出
+    baseline_ctx = RuntimeContext(
+        user_id="traveler_dali",
+        roles=("guest",),
+        session_id="s_dali_baseline",
+    )
+    baseline_state = AgentState()
+    await engine.arun(baseline_state, baseline_ctx, user_input=prompt_text)
+    expected_full = baseline_state.final_answer
+
+    # 校验两处细节打磨：去除 [preference] 标签前缀、无重复“晴转晴转多云”天气描述、无杭州串台
+    assert "[preference]" not in expected_full
+    assert "用户偏好舒缓节奏" in expected_full
+    assert "晴转晴转多云" not in expected_full
+    assert "晴间多云" in expected_full
+    assert "南宋御街" not in expected_full
+    assert "河坊街" not in expected_full
+    assert "杭州" not in expected_full
+
+    # 2. 中途在“用户偏好舒”附近触发暂停
+    paused_ctx = RuntimeContext(
+        user_id="traveler_dali",
+        roles=("guest",),
+        session_id="s_dali_pause_direct",
+    )
+    paused_state = AgentState()
+    cancel_event = asyncio.Event()
+    streamed_before_pause = ""
+
+    async for ev in engine.astream(
+        paused_state,
+        paused_ctx,
+        user_input=prompt_text,
+        cancel_event=cancel_event,
+    ):
+        if ev.type == EventType.TEXT_DELTA:
+            streamed_before_pause += str(ev.data.get("delta", ""))
+            if "用户偏好" in streamed_before_pause:
+                cancel_event.set()
+
+    latest = await store.get_latest_checkpoint("s_dali_pause_direct")
+    assert latest is not None
+    assert latest.status == "paused"
+    assert latest.state.paused_state is not None
+    partial_prefix = latest.state.paused_state.partial_text
+    assert 0 < len(partial_prefix) < len(expected_full)
+    assert "Day 1" not in partial_prefix
+
+    # 3. 直接续跑（无新文案）：按字符精准续吐剩余文本，合并结果与基线逐字一致
+    resumed_state = latest.state
+    resumed_deltas: list[str] = []
+    resumed_tools: list[str] = []
+    resume_events = []
+    async for ev in engine.aresume_paused(resumed_state, paused_ctx, user_input=None):
+        resume_events.append(ev)
+        if ev.type == EventType.TOOL_CALL:
+            resumed_tools.append(str(ev.data.get("tool_name")))
+        elif ev.type == EventType.TEXT_DELTA:
+            resumed_deltas.append(str(ev.data.get("delta", "")))
+
+    assert resumed_tools == []
+    resumed_suffix = "".join(resumed_deltas)
+    assert partial_prefix + resumed_suffix == expected_full
+    assert resumed_state.final_answer == expected_full
+    assert resume_events[-1].type == EventType.RUN_END
+    assert resume_events[-1].data["status"] == "completed"
+    assert resume_events[-1].data["final_answer"] == expected_full
+    assert "#### Day 1" in expected_full
+    assert "#### Day 2" in expected_full
+    assert "#### Day 3" in expected_full
+    assert "#### 分项预算估算" in expected_full
+    for forbidden in ("南宋御街", "河坊街", "杭州", "续写剩余行程"):
+        assert forbidden not in resumed_state.final_answer
+
+
+@pytest.mark.asyncio
+async def test_dali_pause_and_supplement_stays_in_dali_without_crosstalk(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("AMAP_MAPS_API_KEY", raising=False)
+    monkeypatch.setenv("LLM_MOCK_MODE", "true")
+
+    reg = ToolRegistry()
+    register_amap_tools(reg)
+
+    store = MemoryCheckpointStore()
+    llm = LLMClient(mock_mode=True, mock_handler=get_mock_llm_handler())
+    engine = GraphEngine(
+        build_travel_graph(),
+        llm=llm,
+        registry=reg,
+        prompts=PromptManager("domain/prompts"),
+        checkpoint_store=store,
+    )
+
+    ctx = RuntimeContext(user_id="guest_dali", roles=("guest",), session_id="s_dali_supplement")
+    state = AgentState()
+    cancel_event = asyncio.Event()
+
+    async for ev in engine.astream(
+        state,
+        ctx,
+        user_input="大理3天2晚洱海慢游，预算2500，想住海景民宿",
+        cancel_event=cancel_event,
+    ):
+        if ev.type == EventType.TEXT_DELTA:
+            cancel_event.set()
+
+    latest = await store.get_latest_checkpoint("s_dali_supplement")
+    assert latest is not None
+    assert latest.status == "paused"
+
+    resumed_state = latest.state
+    resumed_calls: list[tuple[str, dict]] = []
+    async for ev in engine.aresume_paused(
+        resumed_state,
+        ctx,
+        user_input="把下午换成室内咖啡馆",
+    ):
+        if ev.type == EventType.TOOL_CALL:
+            resumed_calls.append((str(ev.data["tool_name"]), dict(ev.data["arguments"])))
+
+    # 仅增量查询大理室内咖啡馆，绝不重查天气且绝不串台杭州
+    assert [name for name, _ in resumed_calls] == ["amap_maps_text_search"]
+    assert resumed_calls[0][1]["city"] == "大理"
+    assert "大理" in resumed_state.final_answer
+    assert "大理床单厂艺术区与独立室内咖啡馆" in resumed_state.final_answer
+    assert "洱海" in resumed_state.final_answer
+    for forbidden in ("杭州", "南宋御街", "河坊街", "西湖"):
+        assert forbidden not in resumed_state.final_answer
