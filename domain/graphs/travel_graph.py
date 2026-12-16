@@ -221,14 +221,14 @@ async def travel_agent_executor_node(
     elif amap_count == 1:
         thinking_stage = "poi_discovery"
         prefix = f"已获取{weather_summary}，" if weather_summary else "已完成首项高德查询，"
-        thinking_text = f"{prefix}正在按天气与个人喜好筛选高分展馆与地道小吃..."
+        thinking_text = f"{prefix}正在结合天气和个人偏好筛选沿途去处..."
     elif amap_count == 2:
         thinking_stage = "route_clustering"
-        thinking_text = f"已汇总{dest}高分 POI，正在调用高德路线规划按地铁沿线聚类减少折返..."
+        thinking_text = f"正在按区域安排{dest}的游览顺序，减少折返..."
     else:
         thinking_stage = "itinerary_synthesis"
         thinking_text = (
-            f"已完成 {amap_count} 项高德实时查询，正在结合雨天室内偏好与 {budget_label} 预算编排每日时间轴..."
+            f"已完成 {amap_count} 项高德查询，正在结合天气、个人偏好和{budget_label}编排每日时间轴..."
         )
 
     yield AgentEvent(

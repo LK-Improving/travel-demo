@@ -23,9 +23,12 @@ WORKDIR /app
 # 与构建阶段使用同一 Debian 版本，保留 stdio MCP 所需的 node、npm 和 npx。
 COPY --from=web /usr/local/bin/node /usr/local/bin/node
 COPY --from=web /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+RUN apt-get update && apt-get install -y --no-install-recommends gosu \
+    && rm -rf /var/lib/apt/lists/*
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
-    && npx --version \
+    && npm install --global --registry=https://registry.npmmirror.com --no-audit --no-fund @amap/amap-maps-mcp-server@0.0.8 \
+    && command -v mcp-amap && npm cache clean --force \
     && groupadd --gid 10001 appuser \
     && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin appuser \
     && mkdir -p data logs && chown appuser:appuser data logs
@@ -39,8 +42,9 @@ COPY domain ./domain
 COPY extensions ./extensions
 COPY server ./server
 COPY --chmod=755 entrypoint.sh ./entrypoint.sh
-USER appuser
+RUN command -v gosu && gosu 10001:10001 id
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)" || exit 1
-CMD ["./entrypoint.sh"]
+ENV TRAVEL_DOCKER=1
+ENTRYPOINT ["/app/entrypoint.sh"]

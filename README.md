@@ -180,8 +180,8 @@ uv sync --extra rag
 发布端口 `8000`，健康检查用 `/health`。保持 **1 个副本、1 个 worker**，暂停和会话锁依赖进程内状态。公网接入前在网关配置鉴权，关闭 `SERVER_ALLOW_HEADER_IDENTITY`。默认访客共用身份，多用户场景需接入可信用户身份后再开启个性化记忆。
 
 - DevBox 使用 Python 3.12、uv、Node.js 22 和 npm，项目根目录启动命令为 `sh entrypoint.sh`。缺少 H5 产物时自动构建，更新前端时执行 `npm --prefix web ci --include=dev && npm --prefix web run build`。生产构建默认同源，留空 `VITE_API_BASE_URL`。
-- Docker 镜像内置 H5、Python 虚拟环境和 Node.js/npm/npx。默认安装 `mcp`，可用 `--build-arg EXTRAS=mcp,postgres` 调整。高德 MCP 需要显式配置 `ENABLED_EXTENSIONS` 与 `MCP_SERVERS_CONFIG`，见 `.env.example`。
-- 将持久卷挂载到 `DATA_DIR`，默认 `./data`，镜像中为 `/app/data`，需允许 UID/GID `10001` 写入。旧配置中显式的 `DATABASE_URL`、`MEMORY_DB_PATH`、`SKILLS_DYNAMIC_DB_PATH` 优先，使用统一目录时请移除这些覆盖项并迁入已有数据。
+- Docker 镜像内置 H5、Python 虚拟环境和 Node.js/npm/npx。默认安装 `mcp`，可用 `--build-arg EXTRAS=mcp,postgres` 调整。生产推荐高德 MCP 使用 `stdio`，避免远程 SSE 空闲断连。镜像通过 npmmirror 全局预装 `@amap/amap-maps-mcp-server@0.0.8`，直接执行 `mcp-amap`，启动时无需下载。DevBox 需先执行 `npm install -g @amap/amap-maps-mcp-server@0.0.8 --registry=https://registry.npmmirror.com`。设置 `AMAP_MAPS_API_KEY`，确保 `ENABLED_EXTENSIONS` 包含 `mcp`，将 `.env.example` 的单行 JSON 填入 `MCP_SERVERS_CONFIG`。
+- 将持久卷挂载到 `DATA_DIR`，默认 `./data`，镜像中为 `/app/data`，请使用独立数据目录。镜像以 root 创建目录并递归修改属主，随后用 `gosu` 切换到 `10001:10001` 执行迁移和服务。若平台禁止 root 或 `chown`，请预先授予该用户写权限并指定以此用户运行。旧配置中显式的 `DATABASE_URL`、`MEMORY_DB_PATH`、`SKILLS_DYNAMIC_DB_PATH` 优先，使用统一目录时请移除这些覆盖项并迁入已有数据。
 - 单实例默认执行 `alembic upgrade head`。已有独立迁移流程时设置环境变量 `AUTO_MIGRATE=false`。Compose 由 `migrate` 服务负责迁移。
 
 ```bash

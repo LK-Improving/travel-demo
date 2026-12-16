@@ -1,5 +1,28 @@
 import { useMemo, useState } from "react";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { parseItineraryContent } from "../utils/itineraryParser";
+
+function MarkdownReply({ content }: { content: string }) {
+  return (
+    <Markdown
+      skipHtml
+      remarkPlugins={[remarkGfm]}
+      components={{
+        table: ({ children }) => (
+          <div role="region" aria-label="行程表格" tabIndex={0} className="w-full min-w-0 overflow-x-auto rounded-xl border border-warm-border">
+            <table className="w-full text-left text-meta-sm tabular-nums [&_th]:bg-forest-green/10 [&_th]:text-forest-green [&_th]:p-3 [&_th]:whitespace-nowrap [&_td]:p-3 [&_td]:border-t [&_td]:border-warm-border [&_td]:min-w-24 [&_td]:align-top">
+              {children}
+            </table>
+          </div>
+        ),
+        img: ({ alt }) => <>{alt}</>,
+      }}
+    >
+      {content}
+    </Markdown>
+  );
+}
 
 interface StopThumbnailProps {
   src?: string;
@@ -50,9 +73,10 @@ export function ItineraryRenderer({
   poiImages,
   budgetTarget,
 }: ItineraryRendererProps) {
+  const content = rawContent.replace(/([。！？；…])[^\S\r\n]*(?=#{2,3}[ \t]+)/gu, "$1\n\n");
   const parsed = useMemo(
-    () => parseItineraryContent(rawContent, { poiImages, budgetTarget }),
-    [rawContent, poiImages, budgetTarget],
+    () => parseItineraryContent(content, { poiImages, budgetTarget }),
+    [content, poiImages, budgetTarget],
   );
 
   const isStreaming = status === "generating";
@@ -60,6 +84,20 @@ export function ItineraryRenderer({
 
   if (!rawContent.trim()) {
     return null;
+  }
+
+  // 遇到表格或卡片无法表达的小标题时整段交给 GFM，保留混排顺序。
+  const hasTable = /^.*\|.*\r?\n[ \t]*\|?[ \t]*:?-+:?[ \t]*(?:\||$)/m.test(content);
+  const hasExtraHeading = /^#{2,3}[ \t]+(?!Day\s*\d|第[一二三四五六七\d]+天|分项预算|预算估算|预算汇总|预算明细|费用估算)/im.test(content);
+  if (hasTable || hasExtraHeading) {
+    return (
+      <section aria-label="行程回复卡片" className="min-w-0 w-full">
+        <article className="min-w-0 bg-pure-white rounded-card border border-warm-border p-card-pad flex flex-col gap-3 text-body-copy text-charcoal [overflow-wrap:anywhere] [&_h2]:font-editorial [&_h2]:text-editorial-lg [&_h3]:font-semibold [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-5 [&_ol]:pl-5 [&_li]:my-1">
+          <MarkdownReply content={content} />
+          {isStreaming && <StreamingCursor />}
+        </article>
+      </section>
+    );
   }
 
   // 非结构化回答（纯天气查询、闲聊、兜底提示或刚输出首段导语尚未出现 Day 标题）

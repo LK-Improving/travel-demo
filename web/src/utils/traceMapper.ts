@@ -63,13 +63,13 @@ export function describeToolCallStart(
     return `正在检索${city ? `${city} ` : ""}「${keywords || "精选景点"}」高分点位...`;
   }
   if (toolName.includes("around_search")) {
-    return `正在检索周边「${keywords || "避雨与特色去处"}」...`;
+    return `正在检索周边「${keywords || "特色去处"}」...`;
   }
   if (toolName.includes("direction")) {
     if (origin && destination) {
       return `正在规划 ${origin} 至 ${destination} 接驳路线...`;
     }
-    return `正在规划${city || "市内"}地铁与步行接驳路线...`;
+    return `正在规划${city || "市内"}点位之间的出行路线...`;
   }
   if (toolName === "load_skill") {
     return `正在载入规划规范（${skillName || "SOP"}）...`;
@@ -133,9 +133,7 @@ export function describeToolResult(
       }
       const count = typeof parsed.count === "number" ? parsed.count : pois.length;
       const indoorOnly = parsed.indoor_only === true;
-      const title = indoorOnly
-        ? `已筛选 ${count} 处室内避雨精选点位，按片区聚类`
-        : `已筛选 ${count} 处高分展馆与地道去处，按地铁沿线聚类`;
+      const title = `已找到 ${count} 处${indoorOnly ? "室内" : ""}点位，正在按区域安排路线`;
       return {
         title,
         preview: names.length > 0 ? names.slice(0, 5).join(" · ") : `共返回 ${count} 条 POI`,
@@ -149,7 +147,7 @@ export function describeToolResult(
       const summary = typeof parsed.route_summary === "string" ? parsed.route_summary : "";
       const title =
         typeof duration === "number"
-          ? `已核实地铁/步行接驳：约 ${duration} 分钟${typeof cost === "number" && cost > 0 ? `，票价 ¥${cost}` : ""}`
+          ? `预计路程约 ${duration} 分钟${typeof cost === "number" && cost > 0 ? `，费用约 ¥${cost}` : ""}`
           : "已完成片区接驳路线规划，减少折返";
       return {
         title,
