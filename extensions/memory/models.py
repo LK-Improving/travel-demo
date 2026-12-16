@@ -38,14 +38,15 @@ class MemoryConfig(BaseModel):
     async_extraction_enabled: bool = Field(default=True)
 
     @classmethod
-    def from_env(cls) -> MemoryConfig:
+    def from_env(cls, data_dir: Path | None = None) -> MemoryConfig:
+        data_dir = data_dir or Path(os.getenv("DATA_DIR", "data"))
         raw_backend = os.getenv("MEMORY_BACKEND", "sqlite").strip().lower()
         backend: Literal["sqlite", "memory"] = "memory" if raw_backend == "memory" else "sqlite"
         async_raw = os.getenv("MEMORY_ASYNC_EXTRACTION", "true").strip().lower()
         async_enabled = async_raw not in {"0", "false", "no", "off"}
         return cls(
             backend=backend,
-            db_path=os.getenv("MEMORY_DB_PATH", "data/user_memories.db"),
+            db_path=os.getenv("MEMORY_DB_PATH") or str(data_dir / "user_memories.db"),
             before_run_top_k=int(os.getenv("MEMORY_BEFORE_RUN_TOP_K", "5")),
             before_run_max_chars=int(os.getenv("MEMORY_BEFORE_RUN_MAX_CHARS", "800")),
             async_extraction_enabled=async_enabled,

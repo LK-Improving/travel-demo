@@ -479,6 +479,9 @@ async def test_server_cancel_releases_lock_and_supports_direct_and_supplement_re
         )
         assert resume_direct_resp.status_code == 200
         assert resume_direct_resp.headers.get("x-session-lock") == "acquired"
+        assert resume_direct_resp.headers["cache-control"] == "no-cache"
+        assert resume_direct_resp.headers["connection"] == "keep-alive"
+        assert resume_direct_resp.headers["x-accel-buffering"] == "no"
         direct_frames = _parse_sse_frames(resume_direct_resp.text)
         assert direct_frames[-1][0] == "run_end"
         assert direct_frames[-1][1]["data"]["status"] == "completed"

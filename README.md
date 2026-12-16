@@ -175,23 +175,19 @@ uv sync --extra rag
 
 ## 6. 容器化一键部署（Docker & Docker Compose）
 
-### 6.1 最小化镜像与按需扩展构建（`ARG EXTRAS`）
-`Dockerfile` 基于 `python:3.12-slim` 与 `uv` 多阶段构建，仅打包 `.venv` 与运行时代码，以非 root 用户运行并内置 `/health` 健康检查：
+### 6.1 Sealos DevBox 与单容器部署
+
+发布端口 `8000`，健康检查用 `/health`。保持 **1 个副本、1 个 worker**，暂停和会话锁依赖进程内状态。公网接入前在网关配置鉴权，关闭 `SERVER_ALLOW_HEADER_IDENTITY`。默认访客共用身份，多用户场景需接入可信用户身份后再开启个性化记忆。
+
+- DevBox 使用 Python 3.12、uv、Node.js 22 和 npm，项目根目录启动命令为 `sh entrypoint.sh`。缺少 H5 产物时自动构建，更新前端时执行 `npm --prefix web ci --include=dev && npm --prefix web run build`。生产构建默认同源，留空 `VITE_API_BASE_URL`。
+- Docker 镜像内置 H5、Python 虚拟环境和 Node.js/npm/npx。默认安装 `mcp`，可用 `--build-arg EXTRAS=mcp,postgres` 调整。高德 MCP 需要显式配置 `ENABLED_EXTENSIONS` 与 `MCP_SERVERS_CONFIG`，见 `.env.example`。
+- 将持久卷挂载到 `DATA_DIR`，默认 `./data`，镜像中为 `/app/data`，需允许 UID/GID `10001` 写入。旧配置中显式的 `DATABASE_URL`、`MEMORY_DB_PATH`、`SKILLS_DYNAMIC_DB_PATH` 优先，使用统一目录时请移除这些覆盖项并迁入已有数据。
+- 单实例默认执行 `alembic upgrade head`。已有独立迁移流程时设置环境变量 `AUTO_MIGRATE=false`。Compose 由 `migrate` 服务负责迁移。
 
 ```bash
-# 1. 最小内核镜像（零可选重依赖）
-docker build -t lk-agent-runtime:min .
-# 或：make docker-build
-
-# 2. 按需打包指定扩展（支持逗号分隔，自动拆分为多个 --extra）
-docker build --build-arg EXTRAS="mcp,rag" -t lk-agent-runtime:mcp-rag .
-# 或：make docker-build EXTRAS=mcp,rag
-
-# 3. 生产全量基础设施依赖（Qdrant + PostgreSQL + Redis）
-docker build --build-arg EXTRAS="rag,postgres,memory" -t lk-agent-runtime:infra .
+docker build -t travel-demo .
+docker run --env-file .env -p 8000:8000 -v travel_data:/app/data travel-demo
 ```
-
-> **迁移防并发冲突约定**：镜像默认 `AUTO_MIGRATE=false`，避免多 worker 并发启动迁移冲突；推荐由独立 `migrate` 服务执行 `alembic upgrade head`。仅单实例场景可显式传 `-e AUTO_MIGRATE=true`。
 
 ### 6.2 Docker Compose 一键编排
 ```bash

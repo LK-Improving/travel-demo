@@ -1,0 +1,262 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智游 — 暂停生成状态</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'cream-canvas': '#FAF9F6',
+            'pure-white': '#FFFFFF',
+            'warm-border': '#ECEAE4',
+            'warm-bubble': '#F0EFEA',
+            'charcoal': '#18181B',
+            'warm-gray': '#71717A',
+            'warm-gray-light': '#A1A1AA',
+            'forest-green': '#1E4D40',
+          },
+          fontFamily: {
+            'editorial': ['"Noto Serif SC"', '"Playfair Display"', 'Georgia', 'serif'],
+            'sans-ui': ['"Noto Sans SC"', '"Inter"', 'sans-serif'],
+            'mono-num': ['"JetBrains Mono"', 'monospace'],
+          },
+          fontSize: {
+            'editorial-lg': ['22px', { lineHeight: '30px', letterSpacing: '-0.02em', fontWeight: '600' }],
+            'brand-md': ['17px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+            'item-title': ['15px', { lineHeight: '22px', letterSpacing: '-0.01em', fontWeight: '600' }],
+            'body-copy': ['14px', { lineHeight: '22px', fontWeight: '400' }],
+            'meta-sm': ['12px', { lineHeight: '18px', fontWeight: '400' }],
+            'mono-time': ['12px', { lineHeight: '18px', fontWeight: '500' }],
+          },
+          spacing: {
+            'page-x': '20px',
+            'card-pad': '20px',
+          },
+          borderRadius: {
+            'card': '20px',
+            'bubble': '18px',
+            'thumb': '12px',
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Noto+Sans+SC:wght@400;500;600&amp;family=Noto+Serif+SC:wght@600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-cream-canvas text-charcoal font-sans-ui antialiased selection:bg-warm-bubble selection:text-charcoal">
+
+  <!-- Mobile Web Shell (390px centered portrait) -->
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto bg-cream-canvas flex flex-col relative" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Minimalist Borderless Header (Identical Shell) -->
+    <header class="sticky top-0 z-30 bg-cream-canvas/95 backdrop-blur-sm px-page-x pt-4 pb-3 flex items-center justify-between">
+      <div class="flex items-baseline gap-2.5">
+        <span class="font-editorial text-brand-md text-charcoal tracking-tight">智游</span>
+        <span class="text-warm-gray-light text-meta-sm" aria-hidden="true">/</span>
+        <span class="font-sans-ui text-meta-sm text-warm-gray">杭州</span>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <!-- Preferences Icon Button -->
+        <button type="button" aria-label="偏好设置" title="偏好设置" class="p-1.5 text-charcoal/80 hover:text-charcoal transition-colors duration-150">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="21" y1="4" x2="14" y2="4"></line>
+            <line x1="10" y1="4" x2="3" y2="4"></line>
+            <line x1="21" y1="12" x2="12" y2="12"></line>
+            <line x1="8" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="20" x2="16" y2="20"></line>
+            <line x1="12" y1="20" x2="3" y2="20"></line>
+            <line x1="14" y1="2" x2="14" y2="6"></line>
+            <line x1="8" y1="10" x2="8" y2="14"></line>
+            <line x1="16" y1="18" x2="16" y2="22"></line>
+          </svg>
+        </button>
+
+        <!-- New Chat Icon Button -->
+        <button type="button" aria-label="新建对话" title="新建对话" class="p-1.5 text-charcoal/80 hover:text-charcoal transition-colors duration-150">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+            <path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Editorial Conversation Flow -->
+    <main class="flex-1 px-page-x pt-3 pb-40 flex flex-col gap-6">
+
+      <!-- 2. User Prompt Bubble -->
+      <section aria-label="用户提问" class="flex justify-end">
+        <div class="max-w-[84%] bg-warm-bubble rounded-bubble rounded-tr-sm px-4 py-3">
+          <p class="font-sans-ui text-body-copy text-charcoal text-pretty">
+            杭州3天2晚，预算2000，喜欢看展和地道小吃，节奏舒缓些。
+          </p>
+        </div>
+      </section>
+
+      <!-- 3. Collapsed Compact Thinking Trace Summary (No card box) -->
+      <section aria-label="AI 思考轨迹摘要" class="flex flex-col gap-3">
+        <button id="collapsed-trace-toggle" type="button" aria-expanded="false" aria-controls="collapsed-trace-steps" class="w-full flex items-center justify-between gap-2 text-left py-0.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-1.5 h-1.5 rounded-full bg-forest-green shrink-0" aria-hidden="true"></span>
+            <span class="font-sans-ui text-meta-sm text-warm-gray">
+              已完成 <span class="font-mono-num text-charcoal tabular-nums">3</span> 项高德实时查询
+            </span>
+          </div>
+
+          <svg id="collapsed-trace-chevron" class="w-4 h-4 text-warm-gray transition-transform duration-150 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+
+        <!-- Expandable Steps (Hidden by default in paused state) -->
+        <div id="collapsed-trace-steps" hidden class="pl-1.5">
+          <ol class="relative border-l border-warm-border pl-4 flex flex-col gap-2.5 py-0.5">
+            <li>
+              <p class="font-sans-ui text-meta-sm text-warm-gray tabular-nums">
+                已获取杭州未来 3 日天气：小雨转晴，16–23°C
+              </p>
+            </li>
+            <li>
+              <p class="font-sans-ui text-meta-sm text-warm-gray tabular-nums">
+                已筛选 12 处高分展馆与老字号，按地铁沿线聚类
+              </p>
+            </li>
+            <li>
+              <p class="font-sans-ui text-meta-sm text-warm-gray tabular-nums">
+                已暂存雨天室内偏好与 <span class="font-mono-num">¥2,000</span> 预算路线规划
+              </p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- 4. Partially Generated Magazine Itinerary Card + Budget Summary -->
+      <section aria-label="已生成部分行程" class="flex flex-col gap-3">
+        <article class="w-full bg-pure-white rounded-card border border-warm-border p-card-pad shadow-[0_8px_28px_-10px_rgba(24,24,27,0.06)] flex flex-col">
+
+          <!-- Editorial Card Header -->
+          <header class="pb-4 flex flex-col gap-1.5">
+            <div class="flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-forest-green shrink-0" aria-hidden="true"></span>
+              <span class="font-mono-num text-meta-sm text-forest-green uppercase tracking-wider">Day 01</span>
+            </div>
+            <h1 class="font-editorial text-editorial-lg text-charcoal text-balance">
+              Day 1 · 西湖艺术与烟火气
+            </h1>
+            <p class="font-sans-ui text-meta-sm text-warm-gray tabular-nums">
+              雨天室内优先 · 预计花费 <span class="font-mono-num text-charcoal">¥380</span>
+            </p>
+          </header>
+
+          <!-- Clean Timeline List -->
+          <div class="flex flex-col">
+
+            <!-- Stop 1: 09:30 -->
+            <div class="py-4 border-t border-warm-border flex items-start justify-between gap-3">
+              <div class="flex items-start gap-2.5 flex-1 min-w-0">
+                <span class="font-mono-num text-mono-time text-warm-gray tabular-nums pt-0.5 shrink-0">09:30</span>
+                <div class="flex flex-col gap-1 min-w-0">
+                  <h2 class="font-sans-ui text-item-title text-charcoal">中国美术学院美术馆</h2>
+                  <p class="font-sans-ui text-meta-sm text-warm-gray text-balance">
+                    免费预约 · 建议 2 小时 · 室内避雨
+                  </p>
+                </div>
+              </div>
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrAAYuCcy-ZLQL4QY0tQVRbba0nO3eeE_-W2JlUl7t-tIgUEil8ei5XkyTTRBHVCYuLEkvOegZu4TLvYvLR8wTnCkm52klclpGaSQ58TZpbFtaBhV-ftq4rIdh3vofjXc2h0UfFLyeQgQ0YFwY5gC1WvutVbQ2rb7eu6fPKlSqmWzKBlZKIqQFDfgDgdSQy8yd1gJJTRixuD6DvGMT-GloFlk3Ap2dgRjJTkYTDwrmTSaHenlEZoY_JN_kLd4z5j" alt="中国美术学院美术馆建筑外观" class="w-14 h-14 rounded-thumb object-cover border border-warm-border shrink-0">
+            </div>
+
+            <!-- Stop 2: 12:00 -->
+            <div class="py-4 border-t border-warm-border flex items-start justify-between gap-3">
+              <div class="flex items-start gap-2.5 flex-1 min-w-0">
+                <span class="font-mono-num text-mono-time text-warm-gray tabular-nums pt-0.5 shrink-0">12:00</span>
+                <div class="flex flex-col gap-1 min-w-0">
+                  <h2 class="font-sans-ui text-item-title text-charcoal">河坊街老字号片儿川</h2>
+                  <p class="font-sans-ui text-meta-sm text-warm-gray text-balance tabular-nums">
+                    人均 <span class="font-mono-num text-charcoal">¥35</span> · 步行 8 分钟可达南宋御街
+                  </p>
+                </div>
+              </div>
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrA2lyQ-5KvmwWU-mTtHRyFfj0lvVW5E3M6NUT1JCGBQlqRb3lunOlJ625diF67E8TOOMtaJeQ6iZItzG2AhareJ6KKw50sUd-0YV8vpHdOEdapDAZPvzFdJOj2ePyU0ATItGFQTc72EgvrPgjbLmvC9VsGTECglSwQI67v6Efkk-stU1r23ONVnJm6tlkT7T7noELK2NNHyvpT6M6ii5nFASPCFdZvWAvYoJ1cpzFvtBR45i4A0R25km1Uf8w8b" alt="杭州老字号片儿川" class="w-14 h-14 rounded-thumb object-cover border border-warm-border shrink-0">
+            </div>
+
+          </div>
+
+          <!-- Restrained Plain-Text Budget Summary Line -->
+          <footer class="pt-3 border-t border-warm-border flex items-center justify-between">
+            <p class="font-sans-ui text-meta-sm text-warm-gray tabular-nums">
+              当前预估花费 <span class="font-mono-num text-charcoal">¥380</span> · 剩余预算 <span class="font-mono-num text-forest-green">¥1,620</span>
+            </p>
+          </footer>
+
+        </article>
+      </section>
+
+    </main>
+
+    <!-- 5. Paused Floating Glass Control Bar + Follow-up Input -->
+    <footer class="fixed bottom-4 inset-x-0 z-30 max-w-[390px] mx-auto px-page-x flex flex-col gap-2.5 pointer-events-none">
+
+      <!-- Paused Status Glass Pill -->
+      <div class="pointer-events-auto w-full bg-pure-white/85 backdrop-blur-md border border-warm-border rounded-full pl-4 pr-1.5 py-1.5 shadow-[0_12px_32px_-8px_rgba(24,24,27,0.10)] flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-1.5 h-1.5 rounded-full bg-forest-green shrink-0" aria-hidden="true"></span>
+          <span class="font-sans-ui text-meta-sm text-warm-gray truncate">
+            已暂停 · 进度已保存
+          </span>
+        </div>
+
+        <button type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-full bg-charcoal text-pure-white font-sans-ui text-meta-sm font-medium transition-opacity duration-150 hover:opacity-90 active:scale-95 shrink-0">
+          <svg class="w-3 h-3 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+            <polygon points="6 4 20 12 6 20 6 4"></polygon>
+          </svg>
+          <span>继续生成</span>
+        </button>
+      </div>
+
+      <!-- Minimalist Follow-up Input Bar -->
+      <form id="paused-followup-form" class="pointer-events-auto w-full bg-pure-white/95 backdrop-blur-md border border-warm-border rounded-full pl-4 pr-1.5 py-1.5 shadow-[0_12px_32px_-8px_rgba(24,24,27,0.10)] flex items-center justify-between gap-2">
+        <input type="text" placeholder="可补充要求，例如：把下午换成室内咖啡馆…" class="flex-1 min-w-0 bg-transparent border-0 p-0 font-sans-ui text-meta-sm text-charcoal placeholder:text-warm-gray-light focus:ring-0">
+        <button type="submit" aria-label="发送补充要求" class="w-8 h-8 rounded-full bg-warm-bubble text-charcoal hover:bg-charcoal hover:text-pure-white flex items-center justify-center shrink-0 transition-colors duration-150">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="19" x2="12" y2="5"></line>
+            <polyline points="5 12 12 5 19 12"></polyline>
+          </svg>
+        </button>
+      </form>
+
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var toggle = document.getElementById('collapsed-trace-toggle');
+      var steps = document.getElementById('collapsed-trace-steps');
+      var chevron = document.getElementById('collapsed-trace-chevron');
+
+      if (toggle && steps && chevron) {
+        toggle.addEventListener('click', function () {
+          var expanded = toggle.getAttribute('aria-expanded') === 'true';
+          toggle.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+          steps.hidden = expanded;
+          chevron.style.transform = expanded ? 'rotate(0deg)' : 'rotate(180deg)';
+        });
+      }
+
+      var form = document.getElementById('paused-followup-form');
+      if (form) {
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

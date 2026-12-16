@@ -41,7 +41,7 @@ def create_memory_service(
 
 def setup(ext_ctx: ExtensionContext) -> MemoryService:
     """扩展装配入口：注册 before_run Top-K 召回、after_run 非阻塞提取与 recall_user_memory 工具。"""
-    config = MemoryConfig.from_env()
+    config = MemoryConfig.from_env(ext_ctx.settings.data_path)
     service = create_memory_service(config)
     before_hook = service.make_before_run_hook()
     after_hook = service.make_after_run_hook()

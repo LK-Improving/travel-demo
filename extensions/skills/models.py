@@ -60,13 +60,14 @@ class SkillsConfig(BaseModel):
     max_skill_content_chars: int = Field(default=32000, ge=500, le=200000)
 
     @classmethod
-    def from_env(cls) -> SkillsConfig:
+    def from_env(cls, data_dir: Path | None = None) -> SkillsConfig:
+        data_dir = data_dir or Path(os.getenv("DATA_DIR", "data"))
         backend_raw = os.getenv("SKILLS_DYNAMIC_BACKEND", "sqlite").strip().lower()
         backend: Literal["sqlite", "memory"] = "memory" if backend_raw == "memory" else "sqlite"
         return cls(
             static_dir=os.getenv("SKILLS_STATIC_DIR", "domain/skills"),
             dynamic_backend=backend,
-            dynamic_db_path=os.getenv("SKILLS_DYNAMIC_DB_PATH", "data/personal_skills.db"),
+            dynamic_db_path=os.getenv("SKILLS_DYNAMIC_DB_PATH") or str(data_dir / "personal_skills.db"),
         )
 
     @property

@@ -42,8 +42,9 @@ class Settings(BaseSettings):
         default="sqlite",
         description="Checkpoint 存储后端（memory 适合单测，sqlite/sqlalchemy 支持持久化与 Alembic 迁移）",
     )
+    data_dir: Path = Path("data")
     database_url: str = Field(
-        default="sqlite+aiosqlite:///./data/agent_checkpoints.db",
+        default="",
         description="异步 SQLAlchemy 数据库连接串（兼容 sqlite+aiosqlite 与 postgresql+asyncpg）",
     )
 
@@ -110,9 +111,15 @@ class Settings(BaseSettings):
         return raw if raw.is_absolute() else (PROJECT_ROOT / raw).resolve()
 
     @property
+    def data_path(self) -> Path:
+        return (PROJECT_ROOT / self.data_dir).resolve()
+
+    @property
     def resolved_database_url(self) -> str:
         """统一规范化异步数据库连接串：自动解析相对 SQLite 路径并兼容标准 postgresql:// 与 sqlite:/// 前缀。"""
         url = self.database_url.strip()
+        if not url:
+            return f"sqlite+aiosqlite:///{self.data_path.as_posix()}/agent_checkpoints.db"
         if url.startswith("postgres://"):
             return "postgresql+asyncpg://" + url[len("postgres://") :]
         if url.startswith("postgresql://"):

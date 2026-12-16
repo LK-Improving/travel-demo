@@ -4,10 +4,14 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException
 
-from config.settings import Settings, get_settings
+from config.settings import PROJECT_ROOT, Settings, get_settings
 from core.checkpoint import BaseCheckpointStore, create_checkpoint_store
 from core.engine import GraphEngine
 from core.llm import LLMClient
@@ -99,6 +103,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         application.state.container = container
+        effective_settings.data_path.mkdir(parents=True, exist_ok=True)
         prompts.reload()
         await store.initialize(auto_create_tables=auto_create_tables)
         if extension_manager is not None:
@@ -157,6 +162,20 @@ def create_app(
             ),
             "active_locked_sessions": session_locks.active_sessions(),
         }
+
+    dist = PROJECT_ROOT / "web" / "dist"
+    index = dist / "index.html"
+    if index.is_file():
+        if (dist / "assets").is_dir():
+            application.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+
+        # 只接管页面导航的 404，保留 API、静态资源和方法不匹配的原始响应。
+        @application.exception_handler(404)
+        async def spa_fallback(request: Request, exc: HTTPException) -> Response:
+            prefix = request.url.path.split("/", 2)[1]
+            if request.method in {"GET", "HEAD"} and prefix not in {"api", "assets"}:
+                return FileResponse(index, headers={"Cache-Control": "no-cache"})
+            return await http_exception_handler(request, exc)
 
     return application
 

@@ -4,6 +4,9 @@
 
 ## 1. 通用约定
 
+- 检测到 `web/dist/index.html` 时，`/assets` 提供构建资源，其他未匹配的 GET/HEAD 页面返回 H5 入口。`/api`、`/assets` 及其子路径保留原始错误响应。
+- `chat` 和流式 `resume` 均返回 `Cache-Control: no-cache`、`Connection: keep-alive` 和 `X-Accel-Buffering: no`。
+
 - **基础路由前缀**：`/api/v1`（系统探针 `/health` 位于根路径）。
 - **默认身份与请求头**（`server/dependencies.py`）：
   - 未传身份头时默认低权限：`user_id=local_guest`、`roles=["guest"]`、`tenant_id="default"`。

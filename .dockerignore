@@ -9,8 +9,11 @@ venv
 .uv-cache*
 
 # Python caches & compiled bytecode
-__pycache__
-*.py[cod]
+**/__pycache__/
+**/*.py[cod]
+**/.env
+**/.env.*
+docx/
 *$py.class
 
 # Test, lint, typecheck caches & tests

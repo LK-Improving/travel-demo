@@ -1,0 +1,227 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智游 — 极简杂志风欢迎页</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'cream-canvas': '#FAF9F6',
+            'pure-white': '#FFFFFF',
+            'warm-border': '#ECEAE4',
+            'warm-bubble': '#F0EFEA',
+            'warm-tint': '#F4F3EE',
+            'charcoal': '#18181B',
+            'warm-gray': '#71717A',
+            'warm-gray-light': '#A1A1AA',
+            'forest-green': '#1E4D40',
+            'forest-tint': '#F2F6F4',
+          },
+          fontFamily: {
+            'editorial': ['"Noto Serif SC"', '"Playfair Display"', 'Georgia', 'serif'],
+            'sans-ui': ['"Noto Sans SC"', '"Inter"', 'sans-serif'],
+            'mono-num': ['"JetBrains Mono"', 'monospace'],
+          },
+          fontSize: {
+            'hero-serif': ['28px', { lineHeight: '38px', letterSpacing: '-0.02em', fontWeight: '600' }],
+            'brand-md': ['17px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+            'body-copy': ['14px', { lineHeight: '22px', fontWeight: '400' }],
+            'meta-sm': ['12px', { lineHeight: '18px', fontWeight: '400' }],
+            'label-xs': ['11px', { lineHeight: '16px', fontWeight: '500' }],
+          },
+          spacing: {
+            'page-x': '20px',
+            'card-pad': '20px',
+          },
+          borderRadius: {
+            'card': '20px',
+            'prompt': '14px',
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Noto+Sans+SC:wght@400;500;600&amp;family=Noto+Serif+SC:wght@600;700&amp;display=swap" rel="stylesheet">
+</head>
+<body class="bg-cream-canvas text-charcoal font-sans-ui antialiased selection:bg-warm-bubble selection:text-charcoal">
+
+  <!-- Mobile Web Shell (390px centered portrait) -->
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto bg-cream-canvas flex flex-col relative" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Minimalist Borderless Header -->
+    <header class="sticky top-0 z-30 bg-cream-canvas/95 backdrop-blur-sm px-page-x pt-4 pb-3 flex items-center justify-between">
+      <div class="flex items-baseline gap-2">
+        <span class="font-editorial text-brand-md text-charcoal tracking-tight">智游</span>
+      </div>
+
+      <button type="button" aria-label="偏好设置" title="偏好设置" class="p-1.5 text-charcoal/80 hover:text-charcoal transition-colors duration-150">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="21" y1="4" x2="14" y2="4"></line>
+          <line x1="10" y1="4" x2="3" y2="4"></line>
+          <line x1="21" y1="12" x2="12" y2="12"></line>
+          <line x1="8" y1="12" x2="3" y2="12"></line>
+          <line x1="21" y1="20" x2="16" y2="20"></line>
+          <line x1="12" y1="20" x2="3" y2="20"></line>
+          <line x1="14" y1="2" x2="14" y2="6"></line>
+          <line x1="8" y1="10" x2="8" y2="14"></line>
+          <line x1="16" y1="18" x2="16" y2="22"></line>
+        </svg>
+      </button>
+    </header>
+
+    <!-- Main Editorial Welcome Canvas -->
+    <main class="flex-1 px-page-x pt-8 pb-28 flex flex-col gap-7">
+
+      <!-- 2. Welcome Hero Title & Subtitle (Generous Breathing Room) -->
+      <section aria-label="欢迎导语" class="flex flex-col gap-2.5 pt-2">
+        <div class="flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-forest-green shrink-0" aria-hidden="true"></span>
+          <span class="font-mono-num text-label-xs text-forest-green tracking-wider uppercase">AI Travel Concierge</span>
+        </div>
+        <h1 class="font-editorial text-hero-serif text-charcoal text-balance">
+          下一站，想去哪儿？
+        </h1>
+        <p class="font-sans-ui text-body-copy text-warm-gray text-balance">
+          告诉我城市、预算与偏好，结合高德实时天气与路线为你定制
+        </p>
+      </section>
+
+      <!-- 3. Lightweight Quick-Condition Card (Pure White, 1px Warm Border, Flat Inside) -->
+      <section aria-label="快捷条件设定">
+        <div class="w-full bg-pure-white rounded-card border border-warm-border p-card-pad shadow-[0_8px_28px_-10px_rgba(24,24,27,0.05)] flex flex-col gap-5">
+
+          <!-- Row 1: Destination & Duration Compact Input -->
+          <div class="flex flex-col gap-2 pb-4 border-b border-warm-border">
+            <label for="dest-input" class="font-sans-ui text-meta-sm text-warm-gray">
+              目的地与天数
+            </label>
+            <div class="flex items-center justify-between gap-3">
+              <input id="dest-input" type="text" value="杭州 · 3天2晚" placeholder="例如：杭州 · 3天2晚" class="w-full bg-transparent border-0 p-0 font-sans-ui text-body-copy font-medium text-charcoal placeholder:text-warm-gray-light focus:ring-0">
+              <svg class="w-4 h-4 text-warm-gray-light shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"></path>
+                <circle cx="12" cy="10" r="3"></circle>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Row 2: Budget Single-Select Capsules -->
+          <div class="flex flex-col gap-2.5 pb-4 border-b border-warm-border">
+            <span class="font-sans-ui text-meta-sm text-warm-gray">人均预算</span>
+            <div id="budget-group" role="radiogroup" aria-label="人均预算" class="flex flex-wrap items-center gap-2">
+              <button type="button" role="radio" aria-checked="false" data-budget="¥1000内" class="budget-pill px-3.5 py-1.5 rounded-full bg-warm-bubble text-charcoal font-mono-num text-meta-sm transition-colors duration-150">¥1000内</button>
+              <button type="button" role="radio" aria-checked="true" data-budget="¥2000左右" class="budget-pill px-3.5 py-1.5 rounded-full bg-charcoal text-pure-white font-mono-num text-meta-sm transition-colors duration-150">¥2000左右</button>
+              <button type="button" role="radio" aria-checked="false" data-budget="¥3000+" class="budget-pill px-3.5 py-1.5 rounded-full bg-warm-bubble text-charcoal font-mono-num text-meta-sm transition-colors duration-150">¥3000+</button>
+            </div>
+          </div>
+
+          <!-- Row 3: Personal Preferences Multi-Select Tags -->
+          <div class="flex flex-col gap-2.5">
+            <span class="font-sans-ui text-meta-sm text-warm-gray">个人喜好（可多选）</span>
+            <div id="pref-group" class="flex flex-wrap items-center gap-2">
+              <button type="button" aria-pressed="true" class="pref-tag px-3 py-1.5 rounded-full border border-forest-green bg-forest-tint text-forest-green font-sans-ui text-meta-sm transition-colors duration-150">艺术看展</button>
+              <button type="button" aria-pressed="true" class="pref-tag px-3 py-1.5 rounded-full border border-forest-green bg-forest-tint text-forest-green font-sans-ui text-meta-sm transition-colors duration-150">地道小吃</button>
+              <button type="button" aria-pressed="false" class="pref-tag px-3 py-1.5 rounded-full border border-warm-border bg-pure-white text-warm-gray font-sans-ui text-meta-sm transition-colors duration-150 hover:text-charcoal">自然慢游</button>
+              <button type="button" aria-pressed="false" class="pref-tag px-3 py-1.5 rounded-full border border-warm-border bg-pure-white text-warm-gray font-sans-ui text-meta-sm transition-colors duration-150 hover:text-charcoal">Citywalk</button>
+              <button type="button" aria-pressed="false" class="pref-tag px-3 py-1.5 rounded-full border border-warm-border bg-pure-white text-warm-gray font-sans-ui text-meta-sm transition-colors duration-150 hover:text-charcoal">亲子休闲</button>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- 4. Two Borderless Soft-Tint Inspiration Prompts -->
+      <section aria-label="灵感快捷提问" class="flex flex-col gap-2.5">
+        <span class="font-sans-ui text-meta-sm text-warm-gray px-1">试试这样问</span>
+
+        <button type="button" data-prompt="周末两天成都逛吃，预算1500，不吃太辣" class="prompt-item w-full text-left bg-warm-tint hover:bg-warm-bubble rounded-prompt px-4 py-3 flex items-center justify-between gap-3 transition-colors duration-150">
+          <span class="font-sans-ui text-meta-sm text-charcoal text-balance">
+            周末两天成都逛吃，预算1500，不吃太辣
+          </span>
+          <svg class="w-4 h-4 text-warm-gray shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="7" y1="17" x2="17" y2="7"></line>
+            <polyline points="7 7 17 7 17 17"></polyline>
+          </svg>
+        </button>
+
+        <button type="button" data-prompt="大理3天2晚洱海慢游，预算2500，想住海景民宿" class="prompt-item w-full text-left bg-warm-tint hover:bg-warm-bubble rounded-prompt px-4 py-3 flex items-center justify-between gap-3 transition-colors duration-150">
+          <span class="font-sans-ui text-meta-sm text-charcoal text-balance">
+            大理3天2晚洱海慢游，预算2500，想住海景民宿
+          </span>
+          <svg class="w-4 h-4 text-warm-gray shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="7" y1="17" x2="17" y2="7"></line>
+            <polyline points="7 7 17 7 17 17"></polyline>
+          </svg>
+        </button>
+      </section>
+
+    </main>
+
+    <!-- 5. Floating Rounded Chat Input Bar -->
+    <footer class="fixed bottom-4 inset-x-0 z-30 max-w-[390px] mx-auto px-page-x pointer-events-none">
+      <form id="chat-form" class="pointer-events-auto w-full bg-pure-white/90 backdrop-blur-md border border-warm-border rounded-full pl-4 pr-1.5 py-1.5 shadow-[0_12px_32px_-8px_rgba(24,24,27,0.10)] flex items-center justify-between gap-2">
+        <input id="chat-input" type="text" placeholder="输入旅行想法，或直接生成..." class="flex-1 min-w-0 bg-transparent border-0 p-0 font-sans-ui text-body-copy text-charcoal placeholder:text-warm-gray-light focus:ring-0">
+        <button type="submit" aria-label="发送" class="w-9 h-9 rounded-full bg-charcoal text-pure-white flex items-center justify-center shrink-0 transition-opacity duration-150 hover:opacity-90 active:scale-95">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="19" x2="12" y2="5"></line>
+            <polyline points="5 12 12 5 19 12"></polyline>
+          </svg>
+        </button>
+      </form>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      // Budget single-select
+      var budgetButtons = document.querySelectorAll('.budget-pill');
+      budgetButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          budgetButtons.forEach(function (b) {
+            b.setAttribute('aria-checked', 'false');
+            b.className = 'budget-pill px-3.5 py-1.5 rounded-full bg-warm-bubble text-charcoal font-mono-num text-meta-sm transition-colors duration-150';
+          });
+          btn.setAttribute('aria-checked', 'true');
+          btn.className = 'budget-pill px-3.5 py-1.5 rounded-full bg-charcoal text-pure-white font-mono-num text-meta-sm transition-colors duration-150';
+        });
+      });
+
+      // Preference multi-select
+      var prefTags = document.querySelectorAll('.pref-tag');
+      prefTags.forEach(function (tag) {
+        tag.addEventListener('click', function () {
+          var isPressed = tag.getAttribute('aria-pressed') === 'true';
+          tag.setAttribute('aria-pressed', isPressed ? 'false' : 'true');
+          if (isPressed) {
+            tag.className = 'pref-tag px-3 py-1.5 rounded-full border border-warm-border bg-pure-white text-warm-gray font-sans-ui text-meta-sm transition-colors duration-150 hover:text-charcoal';
+          } else {
+            tag.className = 'pref-tag px-3 py-1.5 rounded-full border border-forest-green bg-forest-tint text-forest-green font-sans-ui text-meta-sm transition-colors duration-150';
+          }
+        });
+      });
+
+      // Inspiration prompts fill chat input
+      var chatInput = document.getElementById('chat-input');
+      var promptItems = document.querySelectorAll('.prompt-item');
+      promptItems.forEach(function (item) {
+        item.addEventListener('click', function () {
+          if (chatInput) {
+            chatInput.value = item.getAttribute('data-prompt') || '';
+            chatInput.focus();
+          }
+        });
+      });
+
+      var chatForm = document.getElementById('chat-form');
+      if (chatForm) {
+        chatForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

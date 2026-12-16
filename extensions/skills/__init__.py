@@ -45,7 +45,7 @@ def create_skill_service(config: SkillsConfig | None = None) -> SkillService:
 
 def setup(ext_ctx: ExtensionContext) -> SkillService:
     """扩展装配入口：注册渐进式披露 before_run Hook 与 load_skill 等工具。"""
-    config = SkillsConfig.from_env()
+    config = SkillsConfig.from_env(ext_ctx.settings.data_path)
     service = create_skill_service(config)
     before_hook = make_skills_before_run_hook(service)
     tool_names = register_skill_tools(ext_ctx.registry, service)
