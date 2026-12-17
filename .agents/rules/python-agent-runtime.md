@@ -5,8 +5,8 @@
 ## 架构与依赖边界
 
 - 保持纯自研极简底座，禁止引入 LangGraph、LangChain、CrewAI 等重型编排框架。
-- 严格遵守单向依赖：`core/` 绝不导入 `domain/` 或 `extensions/` 中的任何模块；`config/settings.py` 仅保留核心配置，不混入单个扩展插件的专属字段。
-- 业务改动优先收敛在 `domain/`（提示词 YAML+Jinja2、业务工具、静态 Skill、业务图），不轻易改动稳定内核契约。
+- 严格遵守单向依赖：`core/` 绝不导入 `domain/` 或 `extensions/` 中的任何模块；`config/settings.py` 仅保留核心配置（含 `DATA_DIR`），不混入单个扩展插件的专属字段。
+- 旅行规划业务改动（提示词 YAML+Jinja2、高德只读工具与 Mock 兜底、静态 SOP、双节点业务图）优先收敛在 `domain/`，不轻易破坏稳定内核契约。
 
 ## 安全与可靠性约束
 
@@ -17,7 +17,7 @@
 - **防死循环与优雅收尾**：
   - 图引擎必须维持 `max_steps` 熔断；触发熔断后的兜底总结请求必须显式传 `tools=None`（且普通请求在无可用工具时禁止传空列表 `tools=[]`）。
 - **可观测性可降级**：`core/observability.py` 在 `TRACING_ENABLED=false` 或可选外部 SDK 缺失时，必须退化为本地结构化日志，绝不因缺依赖崩溃。
-- **本地优先调试**：`cli.py` 默认以低权限身份（`local_guest` / `guest`）启动，保持 `/as`、`/tools`、`/approve`、`/reject`、`/state`、`/reload`、`/reset` 调试能力可用。
+- **本地优先调试**：`cli.py` 默认以低权限身份（`local_guest` / `guest`）启动，保持 `/as`、`/tools`、`/approve`、`/reject`、`/continue`、`/state`、`/reload`、`/reset` 调试能力可用。
 
 ## 代码风格与测试约定
 
@@ -28,5 +28,5 @@
 ## 验证清单
 
 - 确认独立子进程 `import core` 后 `sys.modules` 不含 `extensions` 或 `domain`。
-- 覆盖双重 RBAC（含伪造 `ctx` 攻击）、`max_steps` 无工具兜底与 HITL 暂停/恢复回归路径。
+- 覆盖双重 RBAC（含伪造 `ctx` 攻击）、`max_steps` 无工具兜底、暂停/无损续跑与 HITL 审批暂停/恢复回归路径。
 - 验证命令见 `AGENTS.md`「常用命令」。
